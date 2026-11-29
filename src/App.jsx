@@ -6,6 +6,8 @@ import TipsSection from './components/TipsSection';
 import AuthPage from './AuthPage';
 import VideoAnalysis from './components/VideoAnalysis';   // ← NEW
 import MyReports from './components/MyReports';
+import MockInterview from './components/MockInterview';
+import { clearDraftCache } from './interviewDrafts';
 import { requestApi } from './api';
 import { downloadReport } from './downloadReport';
 
@@ -18,6 +20,7 @@ export default function App() {
   const signOut = useCallback(() => {
     localStorage.removeItem('token');
     localStorage.removeItem('user');
+    clearDraftCache();
     setSession(null);
   }, []);
 
@@ -76,13 +79,21 @@ function InterviewApp({ user, token, onSignOut }) {
   const [isAnalyzing, setIsAnalyzing] = useState(false);
   const [reportSave, setReportSave]   = useState(null);
   const [sessionMode, setSessionMode] = useState('technical');
-  const [currentPage, setCurrentPage] = useState('home');
+  const [currentPage, setPage] = useState(() => window.location.hash === '#interview' ? 'interview' : 'home');
   const [scrollRequest, setScrollRequest] = useState(0);
 
   const practiceRef    = useRef(null);
   const recognitionRef = useRef(null);
   const sessionRequest = useRef(null);
   const questionRequest = useRef(null);
+
+  const setCurrentPage = page => {
+    if (page === 'interview') window.history.replaceState(null, '', '#interview');
+    else if (window.location.hash === '#interview') {
+      window.history.replaceState(null, '', window.location.pathname + window.location.search);
+    }
+    setPage(page);
+  };
 
   useEffect(() => {
     const controller = new AbortController();
@@ -362,6 +373,7 @@ function InterviewApp({ user, token, onSignOut }) {
 
   // ── SHARED NAVBAR ───────────────────────────────────────────────────────────
   const navLinks = [
+    { key: 'interview',      label: 'Mock Interview',      style: 'ghost' },
     { key: 'reports',        label: 'My Reports',          style: 'ghost' },
     { key: 'practice-set',   label: '📚 Practice Sets',   style: 'pill' },
     { key: 'video-analysis', label: '🎥 Video Analysis',   style: 'video' },  // ← NEW
@@ -413,6 +425,16 @@ function InterviewApp({ user, token, onSignOut }) {
       </nav>
     </header>
   );
+
+  if (currentPage === 'interview') {
+    return (
+      <div style={s.page}>
+        <style>{globalCSS}</style>
+        {sharedNav}
+        <MockInterview token={token} onSignOut={onSignOut} />
+      </div>
+    );
+  }
 
   if (currentPage === 'reports') {
     return (
@@ -816,7 +838,7 @@ const s = {
   navPracticeBtn: {
     background: 'linear-gradient(135deg, #6366f1, #8b5cf6)',
     color: '#fff',
-    border: 'none',
+    borderStyle: 'none',
     padding: '0.55rem 1.25rem',
     borderRadius: '8px',
     fontWeight: '700',
@@ -831,7 +853,7 @@ const s = {
   navVideoBtn: {
     background: 'linear-gradient(135deg, #0ea5e9, #06b6d4)',
     color: '#fff',
-    border: 'none',
+    borderStyle: 'none',
     padding: '0.55rem 1.25rem',
     borderRadius: '8px',
     fontWeight: '700',
@@ -883,7 +905,9 @@ const s = {
   navGhostBtn: {
     background: 'transparent',
     color: '#475569',
-    border: '1.5px solid #e2e8f0',
+    borderWidth: '1.5px',
+    borderStyle: 'solid',
+    borderColor: '#e2e8f0',
     padding: '0.55rem 1.1rem',
     borderRadius: '8px',
     fontWeight: '600',
@@ -996,7 +1020,9 @@ const s = {
     alignItems: 'center',
     gap: '0.5rem',
     padding: '0.65rem 1.4rem',
-    border: '1.5px solid #e2e8f0',
+    borderWidth: '1.5px',
+    borderStyle: 'solid',
+    borderColor: '#e2e8f0',
     background: '#fff',
     color: '#64748b',
     borderRadius: '10px',

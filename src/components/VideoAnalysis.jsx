@@ -730,7 +730,7 @@ const s = {
 
   // Progress steps
   stepRow: { display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 0, flexWrap: 'nowrap' },
-  stepPip: { width: '28px', height: '28px', borderRadius: '50%', background: '#1e293b', border: '2px solid #334155', color: '#64748b', fontSize: '0.72rem', fontWeight: 800, display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0, zIndex: 1 },
+  stepPip: { width: '28px', height: '28px', borderRadius: '50%', background: '#1e293b', borderWidth: '2px', borderStyle: 'solid', borderColor: '#334155', color: '#64748b', fontSize: '0.72rem', fontWeight: 800, display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0, zIndex: 1 },
   stepPipActive: { background: '#6366f1', borderColor: '#6366f1', color: '#fff', boxShadow: '0 0 0 4px rgba(99,102,241,0.25)' },
   stepPipDone: { background: '#10b981', borderColor: '#10b981', color: '#fff' },
   stepLine: { width: '32px', height: '2px', flexShrink: 0 },
@@ -771,7 +771,7 @@ const s = {
   tipsRow: { display: 'flex', flexWrap: 'wrap', gap: '0.5rem' },
   tipChip: { fontSize: '0.78rem', fontWeight: 600, color: '#475569', background: '#f1f5f9', padding: '0.35rem 0.75rem', borderRadius: '999px' },
 
-  questionPreview: { background: '#f5f3ff', border: '1.5px solid #c7d2fe', borderRadius: '12px', padding: '1rem 1.25rem' },
+  questionPreview: { background: '#f5f3ff', borderWidth: '1.5px', borderStyle: 'solid', borderColor: '#c7d2fe', borderRadius: '12px', padding: '1rem 1.25rem' },
   questionLabel: { fontSize: '0.72rem', fontWeight: 800, textTransform: 'uppercase', letterSpacing: '0.1em', color: '#6366f1', marginBottom: '0.3rem' },
   questionText: { fontSize: '0.95rem', fontWeight: 600, color: '#1e1b4b', lineHeight: 1.5 },
 
@@ -834,7 +834,7 @@ const s = {
   metricFeedback: { margin: 0, fontSize: '0.8rem', color: '#64748b', lineHeight: 1.6 },
 
   siGrid: { display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '1rem' },
-  siCard: { background: '#fff', border: '1.5px solid', borderRadius: '16px', padding: '1.5rem' },
+  siCard: { background: '#fff', borderWidth: '1.5px', borderStyle: 'solid', borderRadius: '16px', padding: '1.5rem' },
   siTitle: { margin: '0 0 1rem', fontSize: '1rem', fontWeight: 800, letterSpacing: '-0.01em' },
   siList: { listStyle: 'none', margin: 0, padding: 0, display: 'flex', flexDirection: 'column', gap: '0.65rem' },
   siItem: { display: 'flex', alignItems: 'flex-start', gap: '0.6rem', fontSize: '0.875rem', color: '#374151', lineHeight: 1.55, fontWeight: 500 },
