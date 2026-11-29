@@ -1,15 +1,14 @@
 import React, { useState } from 'react';
+import { requestApi } from './api';
 
 export default function AuthPage({ onAuthSuccess }) {
-  const [mode, setMode]         = useState('login');
+  const [mode, setMode]         = useState('login');   // 'login' | 'register'
   const [name, setName]         = useState('');
   const [email, setEmail]       = useState('');
   const [password, setPassword] = useState('');
   const [showPass, setShowPass] = useState(false);
   const [loading, setLoading]   = useState(false);
   const [error, setError]       = useState('');
-
-  const API = '/api/auth';
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -27,38 +26,27 @@ export default function AuthPage({ onAuthSuccess }) {
     setLoading(true);
     try {
       const endpoint = mode === 'login' ? '/login' : '/register';
-      const body = mode === 'login'
+      const body     = mode === 'login'
         ? { email, password }
         : { name, email, password };
 
-      const res = await fetch(`${API}${endpoint}`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(body),
-      });
-      const data = await res.json();
+      const data = await requestApi(`/auth${endpoint}`, { body });
 
-      if (!res.ok) {
-        setError(data.message || 'Something went wrong.');
-        return;
-      }
-
+      // Guard: make sure we got a valid user object back
       if (!data.user || !data.token) {
-        setError('Server returned an invalid response.');
+        setError('Server returned an invalid response. Check backend logs.');
         return;
       }
 
+      // Ensure name field exists (fallback to email prefix if missing)
       const safeUser = {
         ...data.user,
         name: data.user.name || data.user.email?.split('@')[0] || 'User',
       };
 
-      localStorage.setItem('token', data.token);
-      localStorage.setItem('user', JSON.stringify(safeUser));
-      onAuthSuccess(safeUser);
-
-    } catch {
-      setError('Cannot reach server. Make sure backend is running.');
+      onAuthSuccess({ user: safeUser, token: data.token });
+    } catch (err) {
+      setError(err.status ? err.message : 'Cannot reach the server. Please try again.');
     } finally {
       setLoading(false);
     }
