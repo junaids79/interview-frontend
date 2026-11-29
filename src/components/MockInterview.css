@@ -1,0 +1,97 @@
+.mock-interview {
+  max-width: 52rem;
+  margin: 0 auto;
+  padding: 2rem 1.25rem 3rem;
+}
+
+.mock-interview h1 {
+  margin: 0 0 1.25rem;
+}
+
+.interview-panel {
+  padding: clamp(1rem, 4vw, 1.75rem);
+  border: 1px solid #e2e8f0;
+  border-radius: 1rem;
+  background: #fff;
+}
+
+.interview-panel h2 {
+  margin: 0 0 1.25rem;
+  font-size: 1.25rem;
+  line-height: 1.5;
+}
+
+.interview-progress {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.5rem 1rem;
+  margin: 0 0 0.75rem;
+  font-size: 0.875rem;
+  font-weight: 700;
+}
+
+.interview-progress span {
+  color: #4338ca;
+}
+
+.interview-panel label {
+  display: block;
+  margin-bottom: 0.5rem;
+  font-weight: 700;
+}
+
+.interview-panel textarea {
+  width: 100%;
+  min-height: 9rem;
+  padding: 0.75rem;
+  border: 1px solid #94a3b8;
+  border-radius: 0.5rem;
+  color: inherit;
+  font: inherit;
+  line-height: 1.5;
+  resize: vertical;
+}
+
+.interview-status {
+  min-height: 1.35rem;
+  color: #475569;
+  font-size: 0.9rem;
+}
+
+.mock-interview [role="alert"] {
+  color: #9f1239;
+}
+
+.interview-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+}
+
+.mock-interview button {
+  padding: 0.65rem 1rem;
+  border: 1px solid #4338ca;
+  border-radius: 0.5rem;
+  color: #fff;
+  background: #4338ca;
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.interview-actions button[type="button"] {
+  color: #3730a3;
+  background: #eef2ff;
+}
+
+.mock-interview button:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+
+.interview-answers p {
+  line-height: 1.6;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}

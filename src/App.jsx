@@ -5,6 +5,8 @@ import HowItWorksSection from './components/HowItWorksSection';
 import TipsSection from './components/TipsSection';
 import AuthPage from './AuthPage';
 import MyReports from './components/MyReports';
+import MockInterview from './components/MockInterview';
+import { clearDraftCache } from './interviewDrafts';
 import { requestApi } from './api';
 import { downloadReport } from './downloadReport';
 
@@ -17,6 +19,7 @@ export default function App() {
   const signOut = useCallback(() => {
     localStorage.removeItem('token');
     localStorage.removeItem('user');
+    clearDraftCache();
     setSession(null);
   }, []);
 
@@ -75,13 +78,21 @@ function InterviewApp({ user, token, onSignOut }) {
   const [isAnalyzing, setIsAnalyzing] = useState(false);
   const [reportSave, setReportSave]   = useState(null);
   const [sessionMode, setSessionMode] = useState('technical');
-  const [currentPage, setCurrentPage] = useState('home');
+  const [currentPage, setPage] = useState(() => window.location.hash === '#interview' ? 'interview' : 'home');
   const [scrollRequest, setScrollRequest] = useState(0);
 
   const practiceRef    = useRef(null);
   const recognitionRef = useRef(null);
   const sessionRequest = useRef(null);
   const questionRequest = useRef(null);
+
+  const setCurrentPage = page => {
+    if (page === 'interview') window.history.replaceState(null, '', '#interview');
+    else if (window.location.hash === '#interview') {
+      window.history.replaceState(null, '', window.location.pathname + window.location.search);
+    }
+    setPage(page);
+  };
 
   useEffect(() => {
     const controller = new AbortController();
@@ -361,6 +372,7 @@ function InterviewApp({ user, token, onSignOut }) {
 
   // ── SHARED NAVBAR ───────────────────────────────────────────────────────────
   const navLinks = [
+    { key: 'interview', label: 'Mock Interview', style: 'ghost' },
     { key: 'reports', label: 'My Reports', style: 'ghost' },
     { key: 'practice-set',  label: '📚 Practice Sets',  style: 'pill' },
     { key: 'how-it-works',  label: '🛠️ How It Works',   style: 'ghost' },
@@ -406,6 +418,16 @@ function InterviewApp({ user, token, onSignOut }) {
       </nav>
     </header>
   );
+
+  if (currentPage === 'interview') {
+    return (
+      <div style={s.page}>
+        <style>{globalCSS}</style>
+        {sharedNav}
+        <MockInterview token={token} onSignOut={onSignOut} />
+      </div>
+    );
+  }
 
   if (currentPage === 'reports') {
     return (
