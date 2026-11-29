@@ -265,7 +265,9 @@ const h = {
     gap: '1rem',
     padding: '1rem 1.25rem',
     background: '#f8fafc',
-    border: '1.5px solid #f1f5f9',
+    borderWidth: '1.5px',
+    borderStyle: 'solid',
+    borderColor: '#f1f5f9',
     borderRadius: '12px',
     cursor: 'pointer',
     textAlign: 'left',
@@ -312,7 +314,8 @@ const h = {
   // Showcase card
   showcase: {
     background: '#fff',
-    border: '1.5px solid',
+    borderWidth: '1.5px',
+    borderStyle: 'solid',
     borderRadius: '20px',
     overflow: 'hidden',
     boxShadow: '0 8px 40px rgba(0,0,0,0.07)',
@@ -366,7 +369,8 @@ const h = {
     gap: '0.5rem',
     padding: '0.5rem 1rem',
     borderRadius: '8px',
-    border: '1px solid',
+    borderWidth: '1px',
+    borderStyle: 'solid',
   },
   detailDot: {
     width: '6px',
