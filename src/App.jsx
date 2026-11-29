@@ -1,69 +1,104 @@
-import React, { useState, useRef, useEffect } from 'react';
-import jsPDF from 'jspdf';
+import React, { useCallback, useState, useRef, useEffect } from 'react';
 import PracticeQuestionSet from './components/PracticeQuestionSet';
 import Footer from './components/Footer';
 import HowItWorksSection from './components/HowItWorksSection';
 import TipsSection from './components/TipsSection';
 import AuthPage from './AuthPage';
+import VideoAnalysis from './components/VideoAnalysis';   // ← NEW
+import MyReports from './components/MyReports';
+import { requestApi } from './api';
+import { downloadReport } from './downloadReport';
 
 export default function App() {
-  // ── ALL HOOKS MUST BE DECLARED FIRST — before any early returns ──────────────
-  const [user, setUser]               = useState(null);
-  const [authReady, setAuthReady]     = useState(false);
+  const [session, setSession] = useState(null);
+  const [isRestoring, setIsRestoring] = useState(true);
+  const [restoreError, setRestoreError] = useState(false);
+  const [restoreAttempt, setRestoreAttempt] = useState(0);
+
+  const signOut = useCallback(() => {
+    localStorage.removeItem('token');
+    localStorage.removeItem('user');
+    setSession(null);
+  }, []);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    const token = localStorage.getItem('token');
+
+    async function restoreSession() {
+      try {
+        if (!token) return;
+        const { user } = await requestApi('/auth/me', { token, signal: controller.signal });
+        if (!controller.signal.aborted) setSession({ token, user });
+      } catch (error) {
+        if (controller.signal.aborted) return;
+        if (error.status === 401 || error.status === 404) signOut();
+        else setRestoreError(true);
+      } finally {
+        if (!controller.signal.aborted) setIsRestoring(false);
+      }
+    }
+
+    restoreSession();
+    return () => controller.abort();
+  }, [restoreAttempt, signOut]);
+
+  if (isRestoring) return <p role="status">Checking your session…</p>;
+  if (restoreError) {
+    return (
+      <main>
+        <p role="alert">Could not check your session. Please try again.</p>
+        <button type="button" onClick={() => {
+          setRestoreError(false);
+          setIsRestoring(true);
+          setRestoreAttempt(count => count + 1);
+        }}>Try again</button>
+        <button type="button" onClick={() => { signOut(); setRestoreError(false); }}>Sign out</button>
+      </main>
+    );
+  }
+  if (!session) {
+    return <AuthPage onAuthSuccess={nextSession => {
+      localStorage.setItem('token', nextSession.token);
+      localStorage.removeItem('user');
+      setSession(nextSession);
+    }} />;
+  }
+
+  return <InterviewApp key={session.token} {...session} onSignOut={signOut} />;
+}
+
+function InterviewApp({ user, token, onSignOut }) {
   const [question, setQuestion]       = useState('');
   const [transcript, setTranscript]   = useState('');
   const [result, setResult]           = useState(null);
   const [isRecording, setIsRecording] = useState(false);
   const [isAnalyzing, setIsAnalyzing] = useState(false);
-  const [toast, setToast]             = useState(null);
-  const [sessions, setSessions]       = useState([]);
+  const [reportSave, setReportSave]   = useState(null);
   const [sessionMode, setSessionMode] = useState('technical');
   const [currentPage, setCurrentPage] = useState('home');
-  const [pulseRecord, setPulseRecord] = useState(false);
-  const [shouldScroll, setShouldScroll] = useState(false);
+  const [scrollRequest, setScrollRequest] = useState(0);
 
   const practiceRef    = useRef(null);
   const recognitionRef = useRef(null);
+  const sessionRequest = useRef(null);
+  const questionRequest = useRef(null);
 
-  const API_URL = 'https://interview-backend-no91.onrender.com/api/auth';
-
-  // Restore session from localStorage on first load
   useEffect(() => {
-    try {
-      const stored = localStorage.getItem('user');
-      const token  = localStorage.getItem('token');
-      if (stored && token) {
-        const parsed = JSON.parse(stored);
-        if (parsed && parsed.id) setUser(parsed);
-        else localStorage.clear(); // wipe corrupt data
-      }
-    } catch {
-      // Corrupted localStorage — wipe it and show login
-      localStorage.removeItem('user');
-      localStorage.removeItem('token');
-    }
-    setAuthReady(true);
+    const controller = new AbortController();
+    sessionRequest.current = controller;
+    return () => {
+      controller.abort();
+      questionRequest.current?.abort();
+      const recognition = recognitionRef.current;
+      recognitionRef.current = null;
+      recognition?.abort();
+    };
   }, []);
 
-  // Scroll after question renders
   useEffect(() => {
-    if (shouldScroll && practiceRef.current) {
-      practiceRef.current.scrollIntoView({ behavior: 'smooth', block: 'start' });
-      setShouldScroll(false);
-    }
-  }, [shouldScroll, question]);
-
-  // ── AUTH HELPERS ─────────────────────────────────────────────────────────────
-  const handleAuthSuccess = (userData) => setUser(userData);
-  const handleLogout = () => {
-    localStorage.removeItem('token');
-    localStorage.removeItem('user');
-    setUser(null);
-  };
-
-  // ── EARLY RETURNS (after ALL hooks) ─────────────────────────────────────────
-  if (!authReady) return null;
-  if (!user) return <AuthPage onAuthSuccess={handleAuthSuccess} />;
+    if (scrollRequest) practiceRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }, [scrollRequest]);
 
   const sessionTypes = {
     technical: [
@@ -96,46 +131,47 @@ export default function App() {
   };
 
   const modeConfig = {
-    technical: { icon: '💻', color: '#6366f1', label: 'Technical' },
-    behavioral: { icon: '🗣️', color: '#f59e0b', label: 'Behavioral' },
+    technical:       { icon: '💻', color: '#6366f1', label: 'Technical' },
+    behavioral:      { icon: '🗣️', color: '#f59e0b', label: 'Behavioral' },
     'system-design': { icon: '🏗️', color: '#10b981', label: 'System Design' }
   };
 
-  // Pick a random question instantly from local pool, then try API in background
-  const generateQuestion = (scrollAfter = false) => {
-    // Immediately set a local question — zero delay
-    const questions = sessionTypes[sessionMode];
-    const random = questions[Math.floor(Math.random() * questions.length)];
-    setQuestion(random);
+  const isSavingReport = reportSave?.status === 'saving';
+  const isPracticeBusy = isRecording || isAnalyzing || isSavingReport;
+
+  const resetAnswer = () => {
+    questionRequest.current?.abort();
     setTranscript('');
     setResult(null);
-    if (scrollAfter) setShouldScroll(true);
+    setReportSave(null);
+  };
 
-    // Try to upgrade with API question silently in background
-    fetch(`${API_URL}/question`, { signal: AbortSignal.timeout(3000) })
-      .then(r => r.json())
-      .then(data => { if (data.question) setQuestion(data.question); })
-      .catch(() => {}); // silently ignore — already have a question
+  // Pick a local question while checking whether the API can provide one.
+  const generateQuestion = (scrollAfter = false) => {
+    if (isPracticeBusy) return;
+    resetAnswer();
+    const questions = sessionTypes[sessionMode];
+    const random    = questions[Math.floor(Math.random() * questions.length)];
+    setQuestion(random);
+    if (scrollAfter) setScrollRequest(count => count + 1);
+
+    const controller = new AbortController();
+    questionRequest.current = controller;
+    const timeout = setTimeout(() => controller.abort(), 3000);
+    requestApi('/question', { signal: controller.signal })
+      .then(data => {
+        if (!controller.signal.aborted && data.question) setQuestion(data.question);
+      })
+      .catch(() => {})
+      .finally(() => clearTimeout(timeout));
   };
 
   const handleStartPractice = () => {
-    generateQuestion(true); // instant — no await needed
-  };
-
-  const saveSession = () => {
-    if (result) {
-      const newSession = {
-        id: Date.now(),
-        question,
-        score: result.overallScore,
-        timestamp: new Date().toLocaleString(),
-        mode: sessionMode
-      };
-      setSessions(prev => [newSession, ...prev.slice(0, 9)]);
-    }
+    generateQuestion(true);
   };
 
   const startRecording = () => {
+    if (isPracticeBusy) return;
     if (!question) {
       alert('Generate a question first!');
       return;
@@ -146,10 +182,11 @@ export default function App() {
       return;
     }
     const recognition = new SpeechRecognition();
-    recognition.continuous = true;
+    recognition.continuous     = true;
     recognition.interimResults = true;
-    recognition.lang = 'en-US';
+    recognition.lang           = 'en-US';
     recognition.onresult = (event) => {
+      if (recognitionRef.current !== recognition) return;
       let text = '';
       for (let i = 0; i < event.results.length; i++) {
         text += event.results[i][0].transcript;
@@ -157,45 +194,48 @@ export default function App() {
       setTranscript(text);
     };
     recognition.onend = () => {
-      if (isRecording) recognition.start();
+      if (recognitionRef.current !== recognition) return;
+      recognitionRef.current = null;
+      setIsRecording(false);
     };
     recognition.onerror = (event) => {
+      if (recognitionRef.current !== recognition) return;
+      recognitionRef.current = null;
       setIsRecording(false);
       if (event.error !== 'aborted') alert(`Microphone error: ${event.error}`);
     };
-    recognition.start();
+    try {
+      recognition.start();
+    } catch {
+      alert('Could not start the microphone. Please try again.');
+      return;
+    }
+    resetAnswer();
     recognitionRef.current = recognition;
     setIsRecording(true);
-    setPulseRecord(true);
   };
 
   const stopRecording = () => {
     recognitionRef.current?.stop();
-    setIsRecording(false);
-    setPulseRecord(false);
-    recognitionRef.current = null;
   };
 
   const analyzeAnswer = async () => {
-    if (!transcript.trim()) { alert('Please record your answer first.'); return; }
+    if (!question || !transcript.trim() || isPracticeBusy || result) return;
+    const signal = sessionRequest.current.signal;
     setIsAnalyzing(true);
+    let resultData;
     try {
-      const response = await fetch(`${API_URL}/analyze`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ question, transcript }),
+      resultData = await requestApi('/analyze', {
+        signal,
+        body: { question, transcript },
       });
-      const data = await response.json();
-      setResult(data);
-      saveSession();
-      saveToMongoDB(data);
     } catch {
-      const words = transcript.trim().split(/\s+/);
-      const wordCount = words.length;
-      const text = transcript.toLowerCase();
+      if (signal.aborted) return;
+      const words      = transcript.trim().split(/\s+/);
+      const wordCount  = words.length;
+      const text       = transcript.toLowerCase();
 
-      // ── CONFIDENCE: based on answer length + sentence variety ──────────────
-      // 0–10 words = 1, 11–20 = 3, 21–40 = 5, 41–70 = 7, 71–100 = 8, 100+ = 9–10
+      // ── CONFIDENCE ──────────────────────────────────────────────────────────
       let confidence;
       if (wordCount <= 10)       confidence = 2;
       else if (wordCount <= 20)  confidence = 4;
@@ -204,18 +244,16 @@ export default function App() {
       else if (wordCount <= 100) confidence = 8;
       else                       confidence = Math.min(10, 8 + Math.floor((wordCount - 100) / 40));
 
-      // Boost confidence if answer has connective structure
       const connectors = ['first', 'second', 'third', 'finally', 'therefore', 'because', 'however', 'for example', 'in addition', 'also', 'additionally', 'moreover', 'furthermore'];
       const connectorCount = connectors.filter(c => text.includes(c)).length;
       confidence = Math.min(10, confidence + Math.min(2, connectorCount));
 
-      // ── CLARITY: filler word penalty ───────────────────────────────────────
+      // ── CLARITY ─────────────────────────────────────────────────────────────
       const fillerWords = ['um', 'uh', 'like', 'basically', 'actually', 'you know', 'kind of', 'sort of', 'i mean', 'right'];
       const fillerCount = fillerWords.reduce((c, w) => c + (text.split(w).length - 1), 0);
-      // Start at 9, lose 1 per filler word, floor at 4
-      const clarity = Math.max(4, 9 - fillerCount);
+      const clarity     = Math.max(4, 9 - fillerCount);
 
-      // ── TECHNICAL: broad keyword bank per topic ─────────────────────────────
+      // ── TECHNICAL ───────────────────────────────────────────────────────────
       const q = question.toLowerCase();
       const keywordBanks = {
         react:         ['component', 'state', 'props', 'hooks', 'useeffect', 'usestate', 'virtual dom', 'jsx', 'render', 'lifecycle', 'context', 'redux'],
@@ -229,7 +267,6 @@ export default function App() {
         performance:   ['memo', 'usecallback', 'usememo', 'lazy', 'bundle', 'split', 'cache', 'debounce', 'throttle', 'optimize', 'render'],
       };
 
-      // Pick the most relevant keyword bank(s)
       let matchedKeywords = [];
       if (q.includes('react') || q.includes('hook') || q.includes('virtual dom')) matchedKeywords.push(...(keywordBanks.react));
       if (q.includes('api') || q.includes('rest') || q.includes('crud'))          matchedKeywords.push(...(keywordBanks.api));
@@ -240,21 +277,16 @@ export default function App() {
       if (q.includes('jwt') || q.includes('auth'))                                 matchedKeywords.push(...(keywordBanks.auth));
       if (q.includes('performance') || q.includes('optim'))                        matchedKeywords.push(...(keywordBanks.performance));
       if (q.includes('team') || q.includes('challenge') || q.includes('tell me'))  matchedKeywords.push(...(keywordBanks.behavioral));
-
-      // Fallback: use all banks
       if (matchedKeywords.length === 0) matchedKeywords = Object.values(keywordBanks).flat();
 
-      // Deduplicate and count hits
       const uniqueKeywords = [...new Set(matchedKeywords)];
-      const hits = uniqueKeywords.filter(kw => text.includes(kw)).length;
-      const total = Math.min(uniqueKeywords.length, 12); // cap denominator
-      // Scale hits/total → 1–10
-      const technical = Math.max(1, Math.min(10, Math.round((hits / total) * 10) + 1));
+      const hits           = uniqueKeywords.filter(kw => text.includes(kw)).length;
+      const total          = Math.min(uniqueKeywords.length, 12);
+      const technical      = Math.max(1, Math.min(10, Math.round((hits / total) * 10) + 1));
 
       // ── OVERALL ─────────────────────────────────────────────────────────────
       const overallScore = Math.round((confidence + clarity + technical) / 3);
 
-      // ── FEEDBACK STRINGS ─────────────────────────────────────────────────────
       const feedbackMap = [
         [9, 'Outstanding answer — excellent depth, structure, and technical accuracy.'],
         [7, 'Strong answer with good technical coverage. A few more examples would make it perfect.'],
@@ -263,19 +295,19 @@ export default function App() {
       ];
       const feedback = feedbackMap.find(([min]) => overallScore >= min)[1];
 
-      const strengthsList = [];
-      if (wordCount > 50)        strengthsList.push('Good answer length');
-      if (connectorCount >= 2)   strengthsList.push('Well-structured with connectors');
-      if (technical >= 6)        strengthsList.push('Strong technical vocabulary');
-      if (fillerCount === 0)     strengthsList.push('No filler words — very clear delivery');
+      const strengthsList  = [];
+      if (wordCount > 50)      strengthsList.push('Good answer length');
+      if (connectorCount >= 2) strengthsList.push('Well-structured with connectors');
+      if (technical >= 6)      strengthsList.push('Strong technical vocabulary');
+      if (fillerCount === 0)   strengthsList.push('No filler words — very clear delivery');
 
       const weaknessesList = [];
-      if (wordCount < 30)        weaknessesList.push('Expand your answer with more detail');
-      if (fillerCount > 2)       weaknessesList.push(`Reduce filler words (found ${fillerCount})`);
-      if (technical < 5)         weaknessesList.push('Use more domain-specific technical terms');
-      if (connectorCount === 0)  weaknessesList.push('Add structure: use "first", "because", "for example"');
+      if (wordCount < 30)       weaknessesList.push('Expand your answer with more detail');
+      if (fillerCount > 2)      weaknessesList.push(`Reduce filler words (found ${fillerCount})`);
+      if (technical < 5)        weaknessesList.push('Use more domain-specific technical terms');
+      if (connectorCount === 0) weaknessesList.push('Add structure: use "first", "because", "for example"');
 
-      const resultData = {
+      resultData = {
         confidence,
         clarity,
         technical,
@@ -284,65 +316,42 @@ export default function App() {
         strengths:  strengthsList.length  ? strengthsList.join(' · ')  : 'Keep practicing to build strengths',
         weaknesses: weaknessesList.length ? weaknessesList.join(' · ') : 'Great job — nothing major to improve',
       };
-      setResult(resultData);
-      saveSession();
-      saveToMongoDB(resultData);
-    } finally {
-      setIsAnalyzing(false);
     }
+    if (signal.aborted) return;
+    setResult(resultData);
+    setIsAnalyzing(false);
+    await saveReport({
+      submissionId: crypto.randomUUID(),
+      sessionMode,
+      question,
+      transcript,
+      scores: {
+        confidence: resultData.confidence,
+        clarity: resultData.clarity,
+        technical: resultData.technical,
+        overall: resultData.overallScore,
+      },
+      feedback: resultData.feedback,
+      strengths: resultData.strengths,
+      weaknesses: resultData.weaknesses,
+      detailedAnalysis: resultData.detailedAnalysis,
+    });
   };
 
-  // ── SAVE TO MONGODB ─────────────────────────────────────────────────────────
-  const showToast = (msg, type = 'success') => {
-    setToast({ msg, type });
-    setTimeout(() => setToast(null), 3500);
-  };
-
-  const saveToMongoDB = async (reportData) => {
+  const saveReport = async (payload) => {
+    const signal = sessionRequest.current.signal;
+    setReportSave({ status: 'saving', payload });
     try {
-const response = await fetch('/api/reports', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          sessionMode,
-          question,
-          transcript,
-          scores: {
-            confidence: reportData.confidence,
-            clarity:    reportData.clarity,
-            technical:  reportData.technical,
-            overall:    reportData.overallScore,
-          },
-          feedback:   reportData.feedback,
-          strengths:  reportData.strengths,
-          weaknesses: reportData.weaknesses,
-        }),
-      });
-      const data = await response.json();
-      if (data.success) {
-        showToast('✅ Report saved to MongoDB!', 'success');
-        console.log('✅ Saved to MongoDB, ID:', data.id);
-      } else {
-        showToast('⚠️ MongoDB save failed: ' + data.message, 'error');
+      const { id } = await requestApi('/reports', { token, body: payload, signal });
+      if (!signal.aborted) setReportSave({ status: 'saved', payload, id });
+    } catch (error) {
+      if (signal.aborted) return;
+      if (error.status === 401) {
+        onSignOut();
+        return;
       }
-    } catch (err) {
-      showToast('❌ Cannot reach backend — is server.js running?', 'error');
-      console.warn('MongoDB save failed:', err.message);
+      setReportSave({ status: 'error', payload });
     }
-  };
-
-  const downloadPDF = () => {
-    const doc = new jsPDF();
-    doc.setFontSize(20);
-    doc.text('AI Interview Practice Report', 20, 20);
-    doc.setFontSize(14);
-    doc.text(`Session: ${sessionMode.toUpperCase()}`, 20, 35);
-    doc.text(`Score: ${result?.overallScore}/10`, 20, 50);
-    doc.text(`Question: ${question}`, 20, 65);
-    doc.text(`Answer: ${transcript.substring(0, 100)}...`, 20, 80);
-    doc.save('AI_Interview_Report.pdf');
-    // Also persist to MongoDB when user downloads report
-    if (result) saveToMongoDB(result);
   };
 
   const scoreColor = (score) => {
@@ -353,27 +362,33 @@ const response = await fetch('/api/reports', {
 
   // ── SHARED NAVBAR ───────────────────────────────────────────────────────────
   const navLinks = [
-    { key: 'practice-set',  label: '📚 Practice Sets',  style: 'pill' },
-    { key: 'how-it-works',  label: '🛠️ How It Works',   style: 'ghost' },
-    { key: 'tips',          label: '💡 Tips',            style: 'ghost' },
+    { key: 'reports',        label: 'My Reports',          style: 'ghost' },
+    { key: 'practice-set',   label: '📚 Practice Sets',   style: 'pill' },
+    { key: 'video-analysis', label: '🎥 Video Analysis',   style: 'video' },  // ← NEW
+    { key: 'how-it-works',   label: '🛠️ How It Works',    style: 'ghost' },
+    { key: 'tips',           label: '💡 Tips',             style: 'ghost' },
   ];
 
-  const SharedNav = () => (
+  const sharedNav = (
     <header style={s.header}>
       <nav style={s.nav}>
         <button style={s.logoBtn} onClick={() => setCurrentPage('home')}>
           <span style={s.logoAccent}>AI</span> Interview Pro
         </button>
-        <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem' }}>
-          {sessions.length > 0 && currentPage === 'home' && (
-            <span style={s.sessionBadge}>🏆 {sessions.length} session{sessions.length > 1 ? 's' : ''}</span>
-          )}
+        <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem', flexWrap: 'wrap' }}>
           {navLinks.map(link => (
             <button
               key={link.key}
-              className={link.style === 'pill' ? 'nav-practice-btn' : 'nav-ghost-btn'}
+              aria-current={currentPage === link.key ? 'page' : undefined}
+              className={
+                link.style === 'pill'  ? 'nav-practice-btn' :
+                link.style === 'video' ? 'nav-video-btn' :
+                'nav-ghost-btn'
+              }
               style={{
-                ...(link.style === 'pill' ? s.navPracticeBtn : s.navGhostBtn),
+                ...(link.style === 'pill'  ? s.navPracticeBtn  :
+                    link.style === 'video' ? s.navVideoBtn      :
+                    s.navGhostBtn),
                 ...(currentPage === link.key ? s.navGhostBtnActive : {}),
               }}
               onClick={() => setCurrentPage(link.key)}
@@ -385,14 +400,13 @@ const response = await fetch('/api/reports', {
             <button style={s.navBtn} onClick={() => setCurrentPage('home')}>← Home</button>
           )}
           {currentPage === 'home' && (
-            <button style={s.navBtn} onClick={() => generateQuestion(false)}>New Question</button>
+            <button style={s.navBtn} disabled={isPracticeBusy} onClick={() => generateQuestion(false)}>New Question</button>
           )}
-          {/* User greeting + logout */}
           <div style={s.userChip}>
             <span style={s.userAvatar}>{(user?.name || 'U').charAt(0).toUpperCase()}</span>
             <span style={s.userName}>{(user?.name || 'User').split(' ')[0]}</span>
           </div>
-          <button style={s.logoutBtn} onClick={handleLogout} className="nav-ghost-btn">
+          <button style={s.logoutBtn} onClick={onSignOut} className="nav-ghost-btn">
             Sign Out
           </button>
         </div>
@@ -400,12 +414,32 @@ const response = await fetch('/api/reports', {
     </header>
   );
 
+  if (currentPage === 'reports') {
+    return (
+      <div style={s.page}>
+        <style>{globalCSS}</style>
+        {sharedNav}
+        <MyReports token={token} onSignOut={onSignOut} latestReportId={reportSave?.id ?? null} />
+      </div>
+    );
+  }
+
+  // ── VIDEO ANALYSIS PAGE ─────────────────────────────────────────────────────  ← NEW
+  if (currentPage === 'video-analysis') {
+    return (
+      <div style={s.page}>
+        <style>{globalCSS}</style>
+        <VideoAnalysis onNavigate={(page) => setCurrentPage(page)} />
+      </div>
+    );
+  }
+
   // ── PRACTICE QUESTION SET PAGE ──────────────────────────────────────────────
   if (currentPage === 'practice-set') {
     return (
       <div style={s.page}>
         <style>{globalCSS}</style>
-        <SharedNav />
+        {sharedNav}
         <main style={{ maxWidth: '1100px', margin: '0 auto', padding: '2.5rem 2rem 4rem' }}>
           <div style={{ marginBottom: '2rem' }}>
             <h1 style={{ fontSize: '2rem', fontWeight: '800', color: '#0f172a', marginBottom: '0.5rem' }}>
@@ -428,7 +462,7 @@ const response = await fetch('/api/reports', {
     return (
       <div style={s.page}>
         <style>{globalCSS}</style>
-        <SharedNav />
+        {sharedNav}
         <div style={{ maxWidth: '1100px', margin: '0 auto', padding: '3rem 2rem 1rem' }}>
           <span style={s.pageEyebrow}>Guide</span>
           <h1 style={s.pageTitle}>How It Works</h1>
@@ -448,7 +482,7 @@ const response = await fetch('/api/reports', {
     return (
       <div style={s.page}>
         <style>{globalCSS}</style>
-        <SharedNav />
+        {sharedNav}
         <div style={{ maxWidth: '1100px', margin: '0 auto', padding: '3rem 2rem 1rem' }}>
           <span style={s.pageEyebrow}>Resources</span>
           <h1 style={s.pageTitle}>Interview Tips</h1>
@@ -469,23 +503,9 @@ const response = await fetch('/api/reports', {
       <style>{globalCSS}</style>
 
       {/* NAVBAR */}
-      <SharedNav />
+      {sharedNav}
 
-      {/* TOAST NOTIFICATION */}
-      {toast && (
-        <div style={{
-          position: 'fixed', bottom: '2rem', right: '2rem', zIndex: 9999,
-          background: toast.type === 'success' ? '#0f172a' : '#7f1d1d',
-          color: '#fff', padding: '0.85rem 1.4rem', borderRadius: '12px',
-          fontSize: '0.9rem', fontWeight: '600',
-          boxShadow: '0 8px 32px rgba(0,0,0,0.25)',
-          borderLeft: `4px solid ${toast.type === 'success' ? '#10b981' : '#ef4444'}`,
-          animation: 'fadeSlideUp 0.3s ease',
-          maxWidth: '340px', lineHeight: 1.5,
-        }}>
-          {toast.msg}
-        </div>
-      )}
+      {/* HERO */}
       <section style={s.hero}>
         <div style={s.heroInner}>
           <div style={s.heroBadge}>✨ AI-Powered Mock Interviews</div>
@@ -506,9 +526,12 @@ const response = await fetch('/api/reports', {
                 className="tab-btn"
                 style={{
                   ...s.tabBtn,
-                  ...(sessionMode === type ? { ...s.activeTab, borderColor: cfg.color, color: cfg.color, background: cfg.color + '15' } : {})
+                  ...(sessionMode === type
+                    ? { ...s.activeTab, borderColor: cfg.color, color: cfg.color, background: cfg.color + '15' }
+                    : {})
                 }}
-                onClick={() => { setSessionMode(type); setQuestion(''); setResult(null); }}
+                disabled={isPracticeBusy}
+                onClick={() => { resetAnswer(); setSessionMode(type); setQuestion(''); }}
               >
                 <span style={{ fontSize: '1.1rem' }}>{cfg.icon}</span>
                 {cfg.label}
@@ -516,13 +539,19 @@ const response = await fetch('/api/reports', {
             ))}
           </div>
 
-          <button
-            style={s.heroBtn}
-            className="hero-btn"
-            onClick={handleStartPractice}
-          >
-            🚀 Start Practice
-          </button>
+          {/* CTA buttons */}
+          <div style={{ display: 'flex', gap: '0.9rem', justifyContent: 'center', flexWrap: 'wrap' }}>
+            <button style={s.heroBtn} className="hero-btn" disabled={isPracticeBusy} onClick={handleStartPractice}>
+              🚀 Start Practice
+            </button>
+            <button
+              style={s.heroVideoBtnOutline}
+              className="hero-video-btn"
+              onClick={() => setCurrentPage('video-analysis')}
+            >
+              🎥 Try Video Analysis
+            </button>
+          </div>
         </div>
 
         {/* Decorative floating cards */}
@@ -540,7 +569,33 @@ const response = await fetch('/api/reports', {
         </div>
       </section>
 
-      {/* Permanent scroll anchor — always in DOM so scroll always works */}
+      {/* VIDEO ANALYSIS PROMO BANNER ── NEW */}
+      <div style={s.videoBanner}>
+        <div style={s.videoBannerInner}>
+          <div style={s.videoBannerLeft}>
+            <span style={s.videoBannerBadge}>🆕 New Feature</span>
+            <h3 style={s.videoBannerTitle}>AI Video Interview Analysis</h3>
+            <p style={s.videoBannerDesc}>
+              Record yourself answering questions — our AI analyzes your eye contact, posture,
+              facial expressions, speech pace, and answer quality simultaneously.
+            </p>
+            <div style={s.videoBannerChips}>
+              {['👁️ Eye Contact', '🧍 Posture', '😊 Expressions', '🎙️ Speech Pace', '💪 Confidence'].map(f => (
+                <span key={f} style={s.videoBannerChip}>{f}</span>
+              ))}
+            </div>
+          </div>
+          <button
+            style={s.videoBannerBtn}
+            className="video-banner-btn"
+            onClick={() => setCurrentPage('video-analysis')}
+          >
+            🎥 Try Video Analysis
+          </button>
+        </div>
+      </div>
+
+      {/* Permanent scroll anchor */}
       <div ref={practiceRef} id="practice-section" style={{ position: 'relative', top: '-80px', pointerEvents: 'none', height: 0 }} />
 
       {/* PRACTICE SECTION */}
@@ -559,7 +614,15 @@ const response = await fetch('/api/reports', {
               <div style={{ fontSize: '2.25rem' }}>{modeConfig[sessionMode].icon}</div>
               <h3 style={s.questionText}>{question}</h3>
             </div>
-            <button style={s.ghostBtn} onClick={() => generateQuestion(false)}>↻ Get Another Question</button>
+            <div style={{ display: 'flex', gap: '0.75rem', flexWrap: 'wrap', alignItems: 'center' }}>
+              <button style={s.ghostBtn} disabled={isPracticeBusy} onClick={() => generateQuestion(false)}>↻ Get Another Question</button>
+              <button
+                style={s.ghostVideoBtn}
+                onClick={() => setCurrentPage('video-analysis')}
+              >
+                🎥 Answer on Camera
+              </button>
+            </div>
           </div>
         )}
 
@@ -572,13 +635,16 @@ const response = await fetch('/api/reports', {
 
           {!question && (
             <div style={s.emptyState}>
-              <p style={{ margin: 0, color: '#94a3b8' }}>Click <strong style={{ color: '#6366f1' }}>Start Practice</strong> or <strong style={{ color: '#6366f1' }}>New Question</strong> to begin</p>
+              <p style={{ margin: 0, color: '#94a3b8' }}>
+                Click <strong style={{ color: '#6366f1' }}>Start Practice</strong> or{' '}
+                <strong style={{ color: '#6366f1' }}>New Question</strong> to begin
+              </p>
             </div>
           )}
 
           <div style={s.buttonRow}>
             {!isRecording ? (
-              <button style={s.recordBtn} className="record-btn" onClick={startRecording}>
+              <button style={s.recordBtn} className="record-btn" disabled={!question || isPracticeBusy} onClick={startRecording}>
                 🎤 Start Recording
               </button>
             ) : (
@@ -590,12 +656,12 @@ const response = await fetch('/api/reports', {
             <button
               style={{
                 ...s.analyzeBtn,
-                opacity: isAnalyzing || !transcript ? 0.5 : 1,
-                cursor: isAnalyzing || !transcript ? 'not-allowed' : 'pointer'
+                opacity: isPracticeBusy || !transcript.trim() || result ? 0.5 : 1,
+                cursor: isPracticeBusy || !transcript.trim() || result ? 'not-allowed' : 'pointer'
               }}
               className="analyze-btn"
               onClick={analyzeAnswer}
-              disabled={isAnalyzing || !transcript}
+              disabled={!question || isPracticeBusy || !transcript.trim() || !!result}
             >
               {isAnalyzing ? (
                 <span style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
@@ -639,12 +705,14 @@ const response = await fetch('/api/reports', {
             <div style={s.scoresGrid}>
               {[
                 { label: 'Confidence', value: result.confidence, icon: '💪' },
-                { label: 'Clarity', value: result.clarity, icon: '🎯' },
-                { label: 'Technical', value: result.technical, icon: '🔧' }
+                { label: 'Clarity',    value: result.clarity,    icon: '🎯' },
+                { label: 'Technical',  value: result.technical,  icon: '🔧' }
               ].map(({ label, value, icon }) => (
                 <div key={label} style={s.scoreItem}>
                   <div style={{ fontSize: '1.5rem', marginBottom: '0.5rem' }}>{icon}</div>
-                  <div style={{ ...s.scoreValue, color: scoreColor(value) }}>{value}<span style={{ fontSize: '1rem', color: '#94a3b8' }}>/10</span></div>
+                  <div style={{ ...s.scoreValue, color: scoreColor(value) }}>
+                    {value}<span style={{ fontSize: '1rem', color: '#94a3b8' }}>/10</span>
+                  </div>
                   <div style={s.scoreLabel}>{label}</div>
                   <div style={s.scoreBar}>
                     <div style={{ ...s.scoreBarFill, width: `${value * 10}%`, background: scoreColor(value) }} />
@@ -677,44 +745,24 @@ const response = await fetch('/api/reports', {
               )}
             </div>
 
-            <div style={{ display: 'flex', gap: '1rem', flexWrap: 'wrap' }}>
-              <button style={s.downloadBtn} onClick={downloadPDF}>📄 Download PDF Report</button>
-              <button style={s.ghostBtn} onClick={() => { generateQuestion(true); }}>🔄 Next Question</button>
+            {reportSave?.status === 'saving' && <p role="status">Saving your report…</p>}
+            {reportSave?.status === 'saved' && <p role="status">Report saved to My Reports.</p>}
+            {reportSave?.status === 'error' && <p role="alert">Could not save your report. You can retry the save.</p>}
+            <div style={{ display: 'flex', gap: '1rem', flexWrap: 'wrap', alignItems: 'center' }}>
+              {reportSave?.status === 'error' && (
+                <button style={s.ghostBtn} onClick={() => saveReport(reportSave.payload)}>Retry save</button>
+              )}
+              {reportSave && (
+                <button style={s.downloadBtn} onClick={() => downloadReport(reportSave.payload)}>📄 Download PDF Report</button>
+              )}
+              <button style={s.ghostBtn} disabled={isPracticeBusy} onClick={() => generateQuestion(true)}>🔄 Next Question</button>
+              <button style={s.ghostVideoBtn} onClick={() => setCurrentPage('video-analysis')}>
+                🎥 Try Video Analysis
+              </button>
             </div>
           </div>
         )}
 
-        {/* Sessions History */}
-        {sessions.length > 0 && (
-          <div style={s.card} className="fade-in">
-            <h3 style={s.sectionTitle}>
-              <span style={s.titleIcon}>📚</span>
-              Recent Sessions
-              <span style={s.sessionCountBadge}>{sessions.length}</span>
-            </h3>
-            <div style={s.sessionsGrid}>
-              {sessions.map((session) => {
-                const cfg = modeConfig[session.mode];
-                return (
-                  <div key={session.id} style={s.sessionCard} className="session-card">
-                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '0.75rem' }}>
-                      <span style={{ ...s.modePill, background: cfg.color + '18', color: cfg.color }}>
-                        {cfg.icon} {cfg.label}
-                      </span>
-                      <span style={{ fontSize: '1.5rem', fontWeight: '800', color: scoreColor(session.score) }}>
-                        {session.score}/10
-                      </span>
-                    </div>
-                    <p style={{ margin: '0 0 0.5rem', color: '#374151', fontSize: '0.88rem', lineHeight: 1.5 }}>
-                      {session.question.substring(0, 70)}…
-                    </p>
-                    <p style={{ margin: 0, color: '#94a3b8', fontSize: '0.78rem' }}>{session.timestamp}</p>
-                  </div>
-                );
-              })}
-            </div>
-          </div>
-        )}
       </main>
 
       <Footer onNavigate={(page) => {
@@ -751,12 +799,6 @@ const s = {
     margin: '0 auto',
     padding: '1rem 2rem',
   },
-  logo: {
-    fontSize: '1.4rem',
-    fontWeight: '800',
-    color: '#0f172a',
-    letterSpacing: '-0.02em',
-  },
   logoBtn: {
     fontSize: '1.4rem',
     fontWeight: '800',
@@ -766,17 +808,10 @@ const s = {
     border: 'none',
     cursor: 'pointer',
     padding: 0,
+    fontFamily: 'inherit',
   },
   logoAccent: {
     color: '#6366f1',
-  },
-  sessionBadge: {
-    fontSize: '0.82rem',
-    fontWeight: '600',
-    color: '#64748b',
-    background: '#f1f5f9',
-    padding: '0.35rem 0.75rem',
-    borderRadius: '999px',
   },
   navPracticeBtn: {
     background: 'linear-gradient(135deg, #6366f1, #8b5cf6)',
@@ -790,6 +825,22 @@ const s = {
     transition: 'all 0.2s',
     boxShadow: '0 2px 8px rgba(99,102,241,0.35)',
     letterSpacing: '0.01em',
+    fontFamily: 'inherit',
+  },
+  // ← NEW: teal/video button style for nav
+  navVideoBtn: {
+    background: 'linear-gradient(135deg, #0ea5e9, #06b6d4)',
+    color: '#fff',
+    border: 'none',
+    padding: '0.55rem 1.25rem',
+    borderRadius: '8px',
+    fontWeight: '700',
+    fontSize: '0.9rem',
+    cursor: 'pointer',
+    transition: 'all 0.2s',
+    boxShadow: '0 2px 8px rgba(14,165,233,0.35)',
+    letterSpacing: '0.01em',
+    fontFamily: 'inherit',
   },
   userChip: {
     display: 'flex',
@@ -882,7 +933,10 @@ const s = {
     fontSize: '0.88rem',
     cursor: 'pointer',
     transition: 'all 0.2s',
+    fontFamily: 'inherit',
   },
+
+  // HERO
   hero: {
     position: 'relative',
     background: 'linear-gradient(160deg, #ffffff 0%, #f0f4ff 60%, #fdf4ff 100%)',
@@ -950,6 +1004,7 @@ const s = {
     cursor: 'pointer',
     fontSize: '0.9rem',
     transition: 'all 0.2s',
+    fontFamily: 'inherit',
   },
   activeTab: {
     fontWeight: '700',
@@ -966,28 +1021,124 @@ const s = {
     boxShadow: '0 6px 24px rgba(99,102,241,0.4)',
     transition: 'all 0.25s',
     letterSpacing: '0.01em',
+    fontFamily: 'inherit',
+  },
+  // ← NEW: outlined video CTA in hero
+  heroVideoBtnOutline: {
+    background: '#fff',
+    color: '#0ea5e9',
+    border: '2px solid #0ea5e9',
+    padding: '1rem 2rem',
+    borderRadius: '12px',
+    fontSize: '1.05rem',
+    fontWeight: '700',
+    cursor: 'pointer',
+    transition: 'all 0.25s',
+    letterSpacing: '0.01em',
+    fontFamily: 'inherit',
   },
   floatCard1: {
     position: 'absolute', top: '15%', left: '8%',
     background: '#fff', padding: '0.75rem 1rem', borderRadius: '12px',
     display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '0.25rem',
-    boxShadow: '0 8px 24px rgba(0,0,0,0.08)', border: '1px solid #f1f5f9',
-    zIndex: 1,
+    boxShadow: '0 8px 24px rgba(0,0,0,0.08)', border: '1px solid #f1f5f9', zIndex: 1,
   },
   floatCard2: {
     position: 'absolute', top: '20%', right: '8%',
     background: '#fff', padding: '0.75rem 1rem', borderRadius: '12px',
     display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '0.25rem',
-    boxShadow: '0 8px 24px rgba(0,0,0,0.08)', border: '1px solid #f1f5f9',
-    zIndex: 1,
+    boxShadow: '0 8px 24px rgba(0,0,0,0.08)', border: '1px solid #f1f5f9', zIndex: 1,
   },
   floatCard3: {
     position: 'absolute', bottom: '15%', left: '6%',
     background: '#fff', padding: '0.75rem 1rem', borderRadius: '12px',
     display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '0.25rem',
-    boxShadow: '0 8px 24px rgba(0,0,0,0.08)', border: '1px solid #f1f5f9',
-    zIndex: 1,
+    boxShadow: '0 8px 24px rgba(0,0,0,0.08)', border: '1px solid #f1f5f9', zIndex: 1,
   },
+
+  // ← NEW: Video Analysis promo banner
+  videoBanner: {
+    background: 'linear-gradient(135deg, #0c1a2e 0%, #0e2a4a 50%, #0c1a2e 100%)',
+    borderBottom: '1px solid rgba(14,165,233,0.2)',
+    padding: '2rem',
+  },
+  videoBannerInner: {
+    maxWidth: '1100px',
+    margin: '0 auto',
+    display: 'flex',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    gap: '2rem',
+    flexWrap: 'wrap',
+  },
+  videoBannerLeft: { flex: 1, minWidth: '260px' },
+  videoBannerBadge: {
+    display: 'inline-block',
+    fontSize: '0.7rem',
+    fontWeight: '800',
+    letterSpacing: '0.12em',
+    textTransform: 'uppercase',
+    color: '#38bdf8',
+    background: 'rgba(14,165,233,0.12)',
+    border: '1px solid rgba(14,165,233,0.25)',
+    padding: '0.25rem 0.75rem',
+    borderRadius: '999px',
+    marginBottom: '0.6rem',
+  },
+  videoBannerTitle: {
+    margin: '0 0 0.5rem',
+    fontSize: '1.25rem',
+    fontWeight: '800',
+    color: '#f0f9ff',
+    letterSpacing: '-0.02em',
+  },
+  videoBannerDesc: {
+    margin: '0 0 1rem',
+    fontSize: '0.88rem',
+    color: '#7dd3fc',
+    lineHeight: 1.65,
+  },
+  videoBannerChips: { display: 'flex', flexWrap: 'wrap', gap: '0.45rem' },
+  videoBannerChip: {
+    fontSize: '0.72rem',
+    fontWeight: '700',
+    padding: '0.25rem 0.7rem',
+    borderRadius: '999px',
+    background: 'rgba(14,165,233,0.12)',
+    border: '1px solid rgba(14,165,233,0.2)',
+    color: '#7dd3fc',
+  },
+  videoBannerBtn: {
+    flexShrink: 0,
+    background: 'linear-gradient(135deg, #0ea5e9, #06b6d4)',
+    color: '#fff',
+    border: 'none',
+    padding: '1rem 2rem',
+    borderRadius: '12px',
+    fontSize: '1rem',
+    fontWeight: '700',
+    cursor: 'pointer',
+    boxShadow: '0 4px 20px rgba(14,165,233,0.4)',
+    transition: 'all 0.2s',
+    letterSpacing: '0.01em',
+    fontFamily: 'inherit',
+    whiteSpace: 'nowrap',
+  },
+
+  // ghost video button used inline
+  ghostVideoBtn: {
+    background: 'transparent',
+    color: '#0ea5e9',
+    border: '1.5px solid #7dd3fc',
+    padding: '0.6rem 1.25rem',
+    borderRadius: '8px',
+    fontSize: '0.88rem',
+    fontWeight: '700',
+    cursor: 'pointer',
+    transition: 'all 0.2s',
+    fontFamily: 'inherit',
+  },
+
   container: {
     maxWidth: '860px',
     margin: '0 auto',
@@ -1010,9 +1161,7 @@ const s = {
     color: '#0f172a',
     margin: '0 0 1.5rem',
   },
-  titleIcon: {
-    fontSize: '1.4rem',
-  },
+  titleIcon: { fontSize: '1.4rem' },
   modePill: {
     fontSize: '0.78rem',
     fontWeight: '700',
@@ -1054,6 +1203,7 @@ const s = {
     fontWeight: '600',
     cursor: 'pointer',
     transition: 'all 0.2s',
+    fontFamily: 'inherit',
   },
   emptyState: {
     background: '#f8fafc',
@@ -1080,6 +1230,7 @@ const s = {
     cursor: 'pointer',
     boxShadow: '0 4px 14px rgba(16,185,129,0.3)',
     transition: 'all 0.2s',
+    fontFamily: 'inherit',
   },
   stopBtn: {
     background: 'linear-gradient(135deg, #ef4444, #dc2626)',
@@ -1094,6 +1245,7 @@ const s = {
     alignItems: 'center',
     gap: '0.6rem',
     boxShadow: '0 4px 14px rgba(239,68,68,0.3)',
+    fontFamily: 'inherit',
   },
   pulseDot: {
     display: 'inline-block',
@@ -1116,6 +1268,7 @@ const s = {
     transition: 'all 0.2s',
     display: 'flex',
     alignItems: 'center',
+    fontFamily: 'inherit',
   },
   spinner: {
     display: 'inline-block',
@@ -1235,33 +1388,7 @@ const s = {
     fontWeight: '700',
     cursor: 'pointer',
     transition: 'all 0.2s',
-  },
-  sessionsGrid: {
-    display: 'grid',
-    gridTemplateColumns: 'repeat(auto-fill, minmax(260px, 1fr))',
-    gap: '1rem',
-  },
-  sessionCard: {
-    background: '#f8fafc',
-    border: '1px solid #e2e8f0',
-    borderRadius: '12px',
-    padding: '1.25rem',
-    transition: 'all 0.2s',
-  },
-  sessionCountBadge: {
-    background: '#6366f1',
-    color: '#fff',
-    fontSize: '0.75rem',
-    fontWeight: '700',
-    padding: '0.2rem 0.55rem',
-    borderRadius: '999px',
-    marginLeft: '0.25rem',
-  },
-  footer: {
-    background: '#0f172a',
-    color: '#94a3b8',
-    textAlign: 'center',
-    padding: '2.5rem 2rem',
+    fontFamily: 'inherit',
   },
 };
 
@@ -1291,11 +1418,13 @@ const globalCSS = `
   .float-card:nth-child(2) { animation-delay: 1.3s; }
   .float-card:nth-child(3) { animation-delay: 2.6s; }
 
-  .nav-ghost-btn:hover { background: #f5f3ff !important; color: #6366f1 !important; border-color: #c7d2fe !important; }
-  .hero-btn:hover { transform: translateY(-2px); box-shadow: 0 10px 30px rgba(99,102,241,0.5) !important; }
+  .nav-ghost-btn:hover  { background: #f5f3ff !important; color: #6366f1 !important; border-color: #c7d2fe !important; }
   .nav-practice-btn:hover { transform: translateY(-1px); box-shadow: 0 4px 16px rgba(99,102,241,0.5) !important; }
-  .record-btn:hover { transform: translateY(-1px); }
+  .nav-video-btn:hover  { transform: translateY(-1px); box-shadow: 0 4px 16px rgba(14,165,233,0.5) !important; }
+  .hero-btn:hover       { transform: translateY(-2px); box-shadow: 0 10px 30px rgba(99,102,241,0.5) !important; }
+  .hero-video-btn:hover { transform: translateY(-2px); background: #e0f2fe !important; }
+  .video-banner-btn:hover { transform: translateY(-2px); box-shadow: 0 8px 28px rgba(14,165,233,0.55) !important; }
+  .record-btn:hover  { transform: translateY(-1px); }
   .analyze-btn:hover { transform: translateY(-1px); }
-  .session-card:hover { border-color: #c7d2fe; transform: translateY(-2px); box-shadow: 0 6px 20px rgba(0,0,0,0.06); }
   .tab-btn:hover { border-color: #a5b4fc; background: #f5f3ff !important; color: #6366f1 !important; }
 `;

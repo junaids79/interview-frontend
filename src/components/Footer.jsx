@@ -4,6 +4,7 @@ export default function Footer({ onNavigate }) {
   const [year] = useState(new Date().getFullYear());
   const canvasRef = useRef(null);
 
+  // Animated particle grid on canvas
   useEffect(() => {
     const canvas = canvasRef.current;
     if (!canvas) return;
@@ -81,8 +82,10 @@ export default function Footer({ onNavigate }) {
 
   return (
     <footer style={f.root}>
+      {/* Canvas background */}
       <canvas ref={canvasRef} style={f.canvas} />
 
+      {/* Top CTA strip */}
       <div style={f.ctaStrip}>
         <div style={f.ctaInner}>
           <div style={f.ctaLeft}>
@@ -99,6 +102,7 @@ export default function Footer({ onNavigate }) {
         </div>
       </div>
 
+      {/* Stats row */}
       <div style={f.statsRow}>
         {stats.map((s, i) => (
           <div key={i} style={f.statItem}>
@@ -109,9 +113,12 @@ export default function Footer({ onNavigate }) {
         ))}
       </div>
 
+      {/* Divider */}
       <div style={f.divider} />
 
+      {/* Main footer grid */}
       <div style={f.grid}>
+        {/* Brand column */}
         <div style={f.brandCol}>
           <div style={f.logo}>
             <span style={f.logoAccent}>AI</span>
@@ -131,6 +138,7 @@ export default function Footer({ onNavigate }) {
           </div>
         </div>
 
+        {/* Link columns */}
         {Object.entries(links).map(([section, items]) => (
           <div key={section} style={f.linkCol}>
             <h4 style={f.linkHeading}>{section}</h4>
@@ -152,6 +160,7 @@ export default function Footer({ onNavigate }) {
         ))}
       </div>
 
+      {/* Bottom bar */}
       <div style={f.bottomBar}>
         <div style={f.bottomInner}>
           <span style={f.copyright}>
@@ -189,6 +198,7 @@ const f = {
     zIndex: 0,
   },
 
+  // CTA strip
   ctaStrip: {
     position: 'relative',
     zIndex: 1,
@@ -237,6 +247,7 @@ const f = {
     letterSpacing: '0.01em',
   },
 
+  // Stats
   statsRow: {
     position: 'relative',
     zIndex: 1,
@@ -282,6 +293,7 @@ const f = {
     margin: '0 2rem',
   },
 
+  // Main grid
   grid: {
     position: 'relative',
     zIndex: 1,
@@ -293,6 +305,7 @@ const f = {
     padding: '3.5rem 2rem',
   },
 
+  // Brand
   brandCol: { display: 'flex', flexDirection: 'column', gap: '1rem' },
   logo: { display: 'flex', alignItems: 'baseline', gap: '0' },
   logoAccent: {
@@ -342,6 +355,7 @@ const f = {
     boxShadow: '0 0 8px #10b981',
   },
 
+  // Links
   linkCol: {},
   linkHeading: {
     margin: '0 0 1.25rem',
@@ -381,6 +395,7 @@ const f = {
     transition: 'transform 0.2s',
   },
 
+  // Bottom bar
   bottomBar: {
     position: 'relative',
     zIndex: 1,

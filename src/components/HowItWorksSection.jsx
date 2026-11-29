@@ -58,6 +58,7 @@ export default function HowItWorksSection({ onStart }) {
   const [visible, setVisible] = useState(false);
   const sectionRef = useRef(null);
 
+  // Intersection observer to trigger entrance animation
   useEffect(() => {
     const obs = new IntersectionObserver(
       ([entry]) => { if (entry.isIntersecting) setVisible(true); },
@@ -67,6 +68,7 @@ export default function HowItWorksSection({ onStart }) {
     return () => obs.disconnect();
   }, []);
 
+  // Auto-cycle through steps
   useEffect(() => {
     const t = setInterval(() => {
       setActiveStep(p => (p + 1) % steps.length);
@@ -80,6 +82,7 @@ export default function HowItWorksSection({ onStart }) {
     <section ref={sectionRef} style={h.root}>
       <style>{css}</style>
 
+      {/* Header */}
       <div style={{ ...h.header, opacity: visible ? 1 : 0, transform: visible ? 'none' : 'translateY(24px)', transition: 'all 0.6s ease' }}>
         <span style={h.eyebrow}>How It Works</span>
         <h2 style={h.heading}>
@@ -91,8 +94,10 @@ export default function HowItWorksSection({ onStart }) {
         </p>
       </div>
 
+      {/* Main layout */}
       <div style={h.layout}>
 
+        {/* Step list — left */}
         <div style={h.stepList}>
           {steps.map((step, i) => (
             <button
@@ -131,6 +136,7 @@ export default function HowItWorksSection({ onStart }) {
           ))}
         </div>
 
+        {/* Active step showcase — right */}
         <div
           key={activeStep}
           style={{
@@ -141,13 +147,16 @@ export default function HowItWorksSection({ onStart }) {
           }}
           className="showcase-card"
         >
+          {/* Top accent bar */}
           <div style={{ ...h.showcaseBar, background: `linear-gradient(90deg, ${active.color}, ${active.color}88)` }} />
 
           <div style={h.showcaseInner}>
+            {/* Big icon */}
             <div style={{ ...h.bigIcon, background: active.bg, color: active.color }}>
               {active.icon}
             </div>
 
+            {/* Step number badge */}
             <span style={{ ...h.stepBadge, background: active.color + '18', color: active.color }}>
               Step {active.number}
             </span>
@@ -155,11 +164,13 @@ export default function HowItWorksSection({ onStart }) {
             <h3 style={h.showcaseTitle}>{active.title}</h3>
             <p style={h.showcaseDesc}>{active.description}</p>
 
+            {/* Detail chip */}
             <div style={{ ...h.detailChip, background: active.bg, borderColor: active.color + '30' }}>
               <span style={{ ...h.detailDot, background: active.color }} />
               <span style={{ color: active.color, fontWeight: '600', fontSize: '0.82rem' }}>{active.detail}</span>
             </div>
 
+            {/* Progress dots */}
             <div style={h.dotRow}>
               {steps.map((_, i) => (
                 <button
@@ -176,6 +187,7 @@ export default function HowItWorksSection({ onStart }) {
             </div>
           </div>
 
+          {/* CTA at bottom */}
           {activeStep === steps.length - 1 && (
             <div style={h.showcaseCta}>
               <button style={h.ctaBtn} onClick={onStart} className="hiw-cta-btn">
@@ -297,6 +309,7 @@ const h = {
     flexShrink: 0,
   },
 
+  // Showcase card
   showcase: {
     background: '#fff',
     border: '1.5px solid',

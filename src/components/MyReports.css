@@ -1,0 +1,84 @@
+.my-reports {
+  max-width: 72rem;
+  margin: 0 auto;
+  padding: 2rem 1.25rem 3rem;
+}
+
+.my-reports h1 {
+  margin: 0.75rem 0 1.25rem;
+}
+
+.my-reports h2 {
+  margin: 0.75rem 0;
+  font-size: 1.1rem;
+  overflow-wrap: anywhere;
+}
+
+.reports-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 17rem), 1fr));
+  gap: 1rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.report-panel {
+  padding: 1.25rem;
+  border: 1px solid #e2e8f0;
+  border-radius: 1rem;
+  background: #fff;
+}
+
+.report-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.4rem 0.8rem;
+  color: #475569;
+  font-size: 0.875rem;
+}
+
+.report-meta span {
+  font-weight: 700;
+  color: #4338ca;
+}
+
+.report-scores {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin: 1rem 0;
+}
+
+.report-scores > div {
+  background: #eef2ff;
+  border-radius: 0.5rem;
+  padding: 0.6rem 0.8rem;
+}
+
+.report-scores dd {
+  margin: 0;
+  font-weight: 700;
+}
+
+.report-section p {
+  line-height: 1.65;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.my-reports button {
+  padding: 0.5rem 0.85rem;
+  border: 1px solid #c7d2fe;
+  border-radius: 0.5rem;
+  color: #3730a3;
+  background: #eef2ff;
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.my-reports button:hover {
+  background: #e0e7ff;
+}

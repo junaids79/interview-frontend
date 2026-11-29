@@ -1,5 +1,10 @@
 # React + Vite
 
+Run `npm ci` and `npm run dev` from `client`. The development app uses
+`http://localhost:5000/api` by default. Production uses `/api` by default.
+Set `VITE_API_BASE_URL` before building if your frontend host serves the API
+at a separate URL, for example `https://your-backend.example/api`.
+
 This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
 
 Currently, two official plugins are available:
