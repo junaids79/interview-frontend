@@ -1,0 +1,109 @@
+.guide-layout {
+  display: grid;
+  grid-template-columns: minmax(14rem, .65fr) minmax(0, 1.35fr);
+  align-items: start;
+  gap: 1rem;
+}
+
+.guide-steps { display: grid; gap: .5rem; padding: 0; margin: 0; list-style: none; }
+.guide-step {
+  display: flex;
+  align-items: center;
+  gap: .75rem;
+  width: 100%;
+  padding: .6rem .8rem;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--surface);
+  color: var(--ink);
+  font: inherit;
+  font-weight: 650;
+  text-align: left;
+  cursor: pointer;
+}
+.guide-step:hover { border-color: var(--line-strong); }
+.guide-step[aria-pressed="true"] { background: var(--brand-soft); border-color: var(--brand-line); color: var(--brand-hover); }
+.guide-step-index {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 1.8rem;
+  height: 1.8rem;
+  border-radius: .45rem;
+  background: var(--brand-soft);
+  color: var(--brand-hover);
+  font-size: .82rem;
+  font-variant-numeric: tabular-nums;
+}
+.guide-step[aria-pressed="true"] .guide-step-index { background: var(--brand); color: var(--surface); }
+.resource-card h2 { margin: 0 0 .55rem; }
+.resource-card p:not(.eyebrow, .tip-tag) { margin: 0; color: var(--text); }
+.guide-detail { min-height: 16rem; border-top: 3px solid var(--brand); }
+.guide-detail p.guide-detail-note { margin-block: 1rem; padding: .65rem .85rem; border-radius: var(--radius); background: var(--brand-soft); font-weight: 650; color: var(--brand-hover); }
+.resource-filters { display: flex; flex-wrap: wrap; gap: .5rem; margin-bottom: 1rem; }
+.tips-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 19rem), 1fr)); gap: var(--section-gap); }
+.tip-card h2 { font-size: 1.16rem; }
+.tip-tag { display: inline-block; margin: 0 0 .7rem; padding: .22rem .48rem; border-radius: .35rem; color: var(--brand-hover); background: var(--brand-soft); font-size: .78rem; font-weight: 650; }
+
+.question-bank { display: grid; grid-template-columns: minmax(0, 15rem) minmax(0, 1fr); align-items: start; gap: var(--section-gap); }
+.question-bank-controls, .question-bank-results, .question-bank-list { display: grid; gap: .85rem; min-width: 0; }
+.question-bank-filter { padding: 0; margin: 0; min-inline-size: 0; border: 0; }
+.question-bank-filter legend { padding: 0; margin-bottom: .5rem; font-weight: 700; }
+.question-bank-categories { display: grid; gap: .35rem; }
+.question-bank-categories button { text-align: left; }
+.question-bank-difficulties { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .35rem; }
+.question-bank-difficulties button { padding-inline: .55rem; }
+.question-bank-progress { padding-top: .8rem; border-top: 1px solid var(--line); color: var(--brand-hover); font-size: .875rem; }
+.question-bank-progress progress { display: block; width: 100%; height: .4rem; margin-top: .45rem; border: 0; border-radius: 1rem; background: var(--line); accent-color: var(--brand); }
+.question-bank-progress progress::-webkit-progress-bar { border-radius: 1rem; background: var(--line); }
+.question-bank-progress progress::-webkit-progress-value { border-radius: 1rem; background: var(--brand); }
+.question-bank-progress progress::-moz-progress-bar { border-radius: 1rem; background: var(--brand); }
+.question-bank-search { display: grid; grid-template-columns: minmax(0, 1fr) minmax(12rem, 1fr); align-items: center; gap: .65rem 1rem; }
+.question-bank-search h2 { margin: 0; font-size: 1.2rem; }
+.question-bank-search p { margin: .2rem 0 0; color: var(--muted); font-size: .875rem; }
+.question-bank-search input {
+  width: 100%; min-height: 2.75rem; padding: .55rem .75rem; border: 1px solid var(--line-strong);
+  border-radius: var(--radius); background: var(--surface); color: var(--ink); font: inherit;
+}
+.question-bank-list { margin: 0; padding: 0; list-style: none; }
+.question-bank-card-open { border-color: var(--brand); }
+.question-bank-meta { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: .4rem; margin-bottom: .45rem; }
+.question-bank-difficulty { padding: .18rem .5rem; border-radius: .4rem; background: var(--success-soft); color: var(--success); font-size: .82rem; font-weight: 700; }
+.question-bank-difficulty[data-difficulty="Medium"] { background: var(--warning-soft); color: var(--warning); }
+.question-bank-difficulty[data-difficulty="Hard"] { background: var(--danger-soft); color: var(--danger); }
+.question-bank-done[aria-pressed="true"] { border-color: var(--success-line); background: var(--success-soft); color: var(--success); }
+.practice-question-toggle {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: .75rem;
+  width: 100%;
+  min-height: 2.75rem;
+  padding: .4rem 0;
+  border: 0;
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+  font-weight: 650;
+  text-align: left;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+.practice-question-toggle:hover { color: var(--brand-hover); }
+.question-bank-chevron { flex: none; color: var(--brand); font-size: 1.15rem; }
+.question-bank-expanded { display: grid; gap: .65rem; margin-top: .65rem; }
+.question-bank-answer { min-width: 0; padding: .8rem 1rem; border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface-subtle); }
+.question-bank-answer h3 { margin: 0 0 .5rem; font-size: .95rem; }
+.question-bank-answer pre, .question-bank-answer p { margin: 0; color: var(--text); font: inherit; white-space: pre-wrap; overflow-wrap: anywhere; }
+.question-bank-tip { border-color: var(--brand-line); background: var(--brand-soft); }
+
+@media (max-width: 48rem) {
+  .guide-layout, .question-bank { grid-template-columns: minmax(0, 1fr); }
+  .question-bank-categories, .question-bank-difficulties { display: flex; flex-wrap: wrap; }
+}
+@media (max-width: 35rem) {
+  .guide-steps { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .guide-step { height: 100%; gap: .4rem; padding: .5rem; font-size: .86rem; line-height: 1.35; }
+  .guide-step-index { width: 1.5rem; height: 1.5rem; }
+  .question-bank-search { grid-template-columns: minmax(0, 1fr); }
+}

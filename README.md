@@ -1,6 +1,6 @@
 # AI Interview Pro
 
-AI Interview Pro is a full-stack practice app for junior developers. Candidates complete a three-question interview, resume a saved draft after refreshing, and compare their original answer with a retry using rubric-based feedback.
+AI Interview Pro is a full-stack practice app for junior developers. Candidates choose a topic, difficulty, and interview length, resume a saved draft after refreshing, and compare their original answer with a retry using rubric-based feedback.
 
 [Watch the captioned walkthrough](docs/demo-walkthrough.mp4) · [Run locally](#run-locally) · [Read the feedback evaluation](docs/feedback-evaluation.md) · [Browse the backend](https://github.com/junaids79/interview-backend)
 
@@ -22,11 +22,11 @@ The client handles the practice workflow and draft recovery. Express owns authen
 
 ## What to try
 
-1. Create a test account and open **Mock Interview**.
+1. Create a test account, open **Mock Interview**, and choose an interview with at least two questions.
 2. Answer question one. Type part of question two and wait for **Draft saved**. Refresh the page to see the question and draft restored.
 3. Finish the interview and choose **Get AI feedback**. Open **Rubric evidence** to see why each score was assigned.
 4. Choose **Retry this question**, submit a revised answer, and request feedback again. Compare both attempts and refresh to confirm the comparison persists.
-5. Open **My Reports** to review saved reports from the single-question practice flow and export a PDF.
+5. Open **My Reports → Progress** to see completed interviews, practice by topic, and retry comparisons. **Interview History** opens a past session and its saved questions.
 
 The walkthrough uses a sample account and replays Groq feedback generated for those same synthetic answers.
 
@@ -70,10 +70,12 @@ Open [Mock Interview locally](http://localhost:5173/#interview) and sign in. To 
 
 ## Verification
 
-Run `npm run lint` and `npm run build` from the frontend folder. Run `npm test` from the backend folder with a local MongoDB server. The integration tests check account isolation, draft recovery, repeated submissions, feedback validation, and provider rate-limit handling.
+The [frontend CI workflow](.github/workflows/ci.yml) runs `npm ci`, `npm run lint`, and `npm run build` on pull requests and pushes to `main` and `portfolio-release`. Run the same commands from the frontend folder to verify a local checkout.
+
+The backend repository runs `npm test` against a temporary MongoDB instance in GitHub Actions. The integration tests cover account isolation, draft recovery, repeated submissions, history pagination, feedback validation, provider rate limits, and text-only video feedback. Run `npm test` from the backend folder with a local MongoDB server to reproduce the tests.
 
 ## Deploy the demo
 
 1. Deploy the matching backend checkout to Render using Node.js 24, `npm ci` as the build command, and `npm start` as the start command. Set the health check path to `/api/health` and add `MONGO_URI`, `JWT_SECRET`, and `GROQ_API_KEY` in the Render service environment. [Render Express deployment](https://render.com/docs/deploy-node-express-app)
 2. Deploy the matching frontend checkout to Vercel with `npm run build` and output directory `dist`. Set `VITE_API_BASE_URL` to the Render HTTPS URL ending in `/api`, then build again after changing it. [Vite on Vercel](https://vercel.com/docs/frameworks/frontend/vite)
-3. Verify that `GET /api/health` returns `200` and `GET /api/interviews` returns `401` when signed out. Then use a sample account on the public frontend to save and reopen a draft, score an answer, and compare a retry.
+3. Verify that `GET /api/health` returns `200` and `GET /api/interviews` returns `401` when signed out. Use a sample account on the public frontend to save and reopen a draft, compare a scored retry, and open the completed session from My Reports. Record a short video, play it back, and request feedback on its transcript.

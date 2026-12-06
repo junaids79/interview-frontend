@@ -1,6 +1,8 @@
 import React, { useEffect, useState } from 'react';
 import { requestApi } from '../api';
 import { downloadReport } from '../downloadReport';
+import InterviewHistory from './InterviewHistory';
+import InterviewProgress from './InterviewProgress';
 import './MyReports.css';
 
 const modeLabels = {
@@ -10,6 +12,45 @@ const modeLabels = {
 };
 
 export default function MyReports({ token, onSignOut, latestReportId }) {
+  const [view, setView] = useState(() => {
+    const [section, id] = window.location.hash.split('/');
+    if (section === '#interview-history') return { type: 'history', id: id || null };
+    return { type: section === '#interview-progress' ? 'progress' : 'practice' };
+  });
+
+  const openHistory = (id = null) => {
+    window.history.replaceState(null, '', id ? `#interview-history/${id}` : '#interview-history');
+    setView({ type: 'history', id });
+  };
+  const openPracticeReports = () => {
+    if (view.type === 'practice') return;
+    window.history.replaceState(null, '', '#reports');
+    setView({ type: 'practice' });
+  };
+  const openProgress = () => {
+    window.history.replaceState(null, '', '#interview-progress');
+    setView({ type: 'progress' });
+  };
+
+  return (
+    <main className="my-reports page-width page-content">
+      <header className="page-heading">
+        <h1>My Reports</h1>
+        <p>Review saved answers, revisit completed interviews, and track your progress.</p>
+      </header>
+      <nav className="report-views" aria-label="Report views">
+        <button type="button" aria-pressed={view.type === 'practice'} onClick={openPracticeReports}>Practice Reports</button>
+        <button type="button" aria-pressed={view.type === 'history'} onClick={() => openHistory()}>Interview History</button>
+        <button type="button" aria-pressed={view.type === 'progress'} onClick={openProgress}>Progress</button>
+      </nav>
+      {view.type === 'history' && <InterviewHistory interviewId={view.id} token={token} onSignOut={onSignOut} onOpen={openHistory} />}
+      {view.type === 'progress' && <InterviewProgress token={token} onSignOut={onSignOut} onOpen={openHistory} />}
+      {view.type === 'practice' && <PracticeReports token={token} onSignOut={onSignOut} latestReportId={latestReportId} />}
+    </main>
+  );
+}
+
+function PracticeReports({ token, onSignOut, latestReportId }) {
   const [reportId, setReportId] = useState(null);
   const [page, setPage] = useState(null);
   const [retry, setRetry] = useState(0);
@@ -48,39 +89,45 @@ export default function MyReports({ token, onSignOut, latestReportId }) {
   const reports = reportId ? null : currentPage?.data;
 
   return (
-    <main className="my-reports">
-      {reportId && <button type="button" onClick={() => openReport(null)}>← My Reports</button>}
-      <h1>{reportId ? 'Interview Report' : 'My Reports'}</h1>
+    <>
+      {reportId && (
+        <>
+          <button type="button" onClick={() => openReport(null)}>← Practice Reports</button>
+          <h2>Interview Report</h2>
+        </>
+      )}
       {!currentPage && <p role="status">{reportId ? 'Loading report…' : 'Loading reports…'}</p>}
       {currentPage?.error && (
-        <div className="report-panel">
+        <div className="panel report-panel">
           <p role="alert">{currentPage.error}</p>
           <button type="button" onClick={() => { setPage(null); setRetry(count => count + 1); }}>Try again</button>
         </div>
       )}
-      {reports?.length === 0 && <p>Finish a practice answer to see your first report here.</p>}
+      {reports?.length === 0 && <p className="panel empty-state">Finish a voice practice answer to see your first report here.</p>}
       {reports?.length > 0 && (
         <ul className="reports-list">
           {reports.map(item => (
-            <li key={item._id} className="report-panel">
-              <div className="report-meta">
-                <span>{modeLabels[item.sessionMode]}</span>
-                <time dateTime={item.createdAt}>{new Date(item.createdAt).toLocaleString()}</time>
+            <li key={item._id} className="report-row">
+              <div>
+                <h2 id={`report-title-${item._id}`}>{item.question}</h2>
+                <div className="report-meta">
+                  <span>{modeLabels[item.sessionMode]}</span>
+                  <time dateTime={item.createdAt}>{new Date(item.createdAt).toLocaleDateString(undefined, { dateStyle: 'medium' })}</time>
+                  {item.scores?.overall != null && <span>Score {item.scores.overall}/10</span>}
+                </div>
               </div>
-              <h2>{item.question}</h2>
-              {item.scores?.overall != null && <p>Overall score <strong>{item.scores.overall}/10</strong></p>}
-              <button type="button" onClick={() => openReport(item._id)}>Open report</button>
+              <button type="button" aria-describedby={`report-title-${item._id}`} onClick={() => openReport(item._id)}>Open report</button>
             </li>
           ))}
         </ul>
       )}
       {report && (
-        <article className="report-panel">
+        <article className="panel report-panel">
           <div className="report-meta">
             <span>{modeLabels[report.sessionMode]}</span>
             <time dateTime={report.createdAt}>{new Date(report.createdAt).toLocaleString()}</time>
           </div>
-          <h2>{report.question}</h2>
+          <h3>{report.question}</h3>
           <dl className="report-scores">
             {[
               ['Overall', report.scores?.overall],
@@ -109,6 +156,6 @@ export default function MyReports({ token, onSignOut, latestReportId }) {
           <button type="button" onClick={() => downloadReport(report)}>Download PDF</button>
         </article>
       )}
-    </main>
+    </>
   );
 }

@@ -1,4 +1,5 @@
 import { useState } from "react";
+import './Resources.css';
 
 const questionSets = {
   technical: [
@@ -319,12 +320,6 @@ Multi-tier limits:
   ],
 };
 
-const difficultyColors = {
-  Easy: { bg: "#dcfce7", text: "#166534", border: "#86efac" },
-  Medium: { bg: "#fef9c3", text: "#854d0e", border: "#fde047" },
-  Hard: { bg: "#fee2e2", text: "#991b1b", border: "#fca5a5" },
-};
-
 export default function PracticeQuestionSet() {
   const [activeMode, setActiveMode] = useState("technical");
   const [expandedId, setExpandedId] = useState(null);
@@ -349,18 +344,15 @@ export default function PracticeQuestionSet() {
     setExpandedId(expandedId === id ? null : id);
   };
 
-  const revealAnswer = (id, e) => {
-    e.stopPropagation();
+  const revealAnswer = id => {
     setRevealedAnswers((prev) => ({ ...prev, [id]: true }));
   };
 
-  const revealTip = (id, e) => {
-    e.stopPropagation();
+  const revealTip = id => {
     setRevealedTips((prev) => ({ ...prev, [id]: true }));
   };
 
-  const markDone = (id, e) => {
-    e.stopPropagation();
+  const markDone = id => {
     setCompletedIds((prev) => {
       const next = new Set(prev);
       next.has(id) ? next.delete(id) : next.add(id);
@@ -369,399 +361,88 @@ export default function PracticeQuestionSet() {
   };
 
   const completedCount = questions.filter((q) => completedIds.has(q.id)).length;
-  const progress = Math.round((completedCount / questions.length) * 100);
 
   const modeLabels = {
-    technical: "💻 Technical",
-    behavioral: "🗣️ Behavioral",
-    "system-design": "🏗️ System Design",
+    technical: "Technical",
+    behavioral: "Behavioral",
+    "system-design": "System Design",
   };
 
   return (
-    <div style={styles.page}>
-      {/* Header */}
-      <div style={styles.header}>
-        <div style={styles.headerTop}>
-          <div>
-            <h2 style={styles.title}>Practice Question Bank</h2>
-            <p style={styles.subtitle}>
-              Study model answers before your interview session
-            </p>
-          </div>
-          <div style={styles.progressBadge}>
-            <svg width="52" height="52" viewBox="0 0 52 52">
-              <circle cx="26" cy="26" r="22" fill="none" stroke="#e2e8f0" strokeWidth="4" />
-              <circle
-                cx="26" cy="26" r="22" fill="none"
-                stroke={progress === 100 ? "#22c55e" : "#3b82f6"}
-                strokeWidth="4"
-                strokeDasharray={`${(progress / 100) * 138.2} 138.2`}
-                strokeLinecap="round"
-                transform="rotate(-90 26 26)"
-                style={{ transition: "stroke-dasharray 0.5s ease" }}
-              />
-              <text x="26" y="31" textAnchor="middle" fontSize="13" fontWeight="700"
-                fill={progress === 100 ? "#22c55e" : "#3b82f6"}>
-                {progress}%
-              </text>
-            </svg>
-            <span style={styles.progressLabel}>{completedCount}/{questions.length} done</span>
-          </div>
-        </div>
-
-        {/* Mode tabs */}
-        <div style={styles.tabs}>
-          {Object.entries(modeLabels).map(([key, label]) => (
-            <button
-              key={key}
-              style={{ ...styles.tab, ...(activeMode === key ? styles.tabActive : {}) }}
-              onClick={() => { setActiveMode(key); setExpandedId(null); }}
-            >
-              {label}
-            </button>
-          ))}
-        </div>
-
-        {/* Filters */}
-        <div style={styles.filters}>
-          <input
-            style={styles.search}
-            placeholder="🔍  Search questions..."
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-          />
-          <div style={styles.diffButtons}>
-            {["All", "Easy", "Medium", "Hard"].map((d) => (
-              <button
-                key={d}
-                onClick={() => setDifficultyFilter(d)}
-                style={{
-                  ...styles.diffBtn,
-                  ...(difficultyFilter === d ? styles.diffBtnActive : {}),
-                  ...(d !== "All" && difficultyFilter !== d
-                    ? {
-                        borderColor: difficultyColors[d]?.border,
-                        color: difficultyColors[d]?.text,
-                      }
-                    : {}),
-                }}
-              >
-                {d}
-              </button>
+    <div className="question-bank">
+      <aside className="question-bank-controls panel" aria-label="Practice set filters">
+        <fieldset className="question-bank-filter">
+          <legend>Category</legend>
+          <div className="question-bank-categories">
+            {Object.entries(modeLabels).map(([key, label]) => (
+              <button key={key} type="button" className="filter-button" aria-pressed={activeMode === key}
+                onClick={() => { setActiveMode(key); setExpandedId(null); }}>{label}</button>
             ))}
           </div>
+        </fieldset>
+        <fieldset className="question-bank-filter">
+          <legend>Difficulty</legend>
+          <div className="question-bank-difficulties">
+            {["All", "Easy", "Medium", "Hard"].map(difficulty => (
+              <button key={difficulty} type="button" className="filter-button" aria-pressed={difficultyFilter === difficulty}
+                onClick={() => setDifficultyFilter(difficulty)}>{difficulty}</button>
+            ))}
+          </div>
+        </fieldset>
+        <div className="question-bank-progress">
+          <strong>{completedCount} of {questions.length} complete</strong>
+          <progress value={completedCount} max={questions.length} aria-label={modeLabels[activeMode] + " questions complete"} />
         </div>
-      </div>
-
-      {/* Question list */}
-      <div style={styles.list}>
-        {filtered.length === 0 && (
-          <div style={styles.empty}>No questions match your filter.</div>
-        )}
-        {filtered.map((q, idx) => {
-          const isOpen = expandedId === q.id;
-          const answered = revealedAnswers[q.id];
-          const tipped = revealedTips[q.id];
-          const done = completedIds.has(q.id);
-          const dc = difficultyColors[q.difficulty];
-
-          return (
-            <div
-              key={q.id}
-              style={{
-                ...styles.card,
-                ...(done ? styles.cardDone : {}),
-                ...(isOpen ? styles.cardOpen : {}),
-              }}
-              onClick={() => toggleExpand(q.id)}
-            >
-              {/* Card header */}
-              <div style={styles.cardHeader}>
-                <div style={styles.cardLeft}>
-                  <span style={styles.qNumber}>Q{idx + 1}</span>
-                  <span style={{ ...styles.diffTag, background: dc.bg, color: dc.text, borderColor: dc.border }}>
-                    {q.difficulty}
-                  </span>
-                </div>
-                <div style={styles.cardRight}>
-                  <button
-                    style={{ ...styles.doneBtn, ...(done ? styles.doneBtnActive : {}) }}
-                    onClick={(e) => markDone(q.id, e)}
-                    title={done ? "Mark as not done" : "Mark as done"}
-                  >
-                    {done ? "✓ Done" : "Mark done"}
+      </aside>
+      <section className="question-bank-results" aria-labelledby="question-bank-heading">
+        <div className="question-bank-search panel">
+          <div>
+            <h2 id="question-bank-heading">{modeLabels[activeMode]} questions</h2>
+            <p role="status">{filtered.length} {filtered.length === 1 ? "question" : "questions"} found</p>
+          </div>
+          <input type="search" placeholder="Search questions…" aria-label="Search practice questions"
+            value={searchQuery} onChange={event => setSearchQuery(event.target.value)} />
+        </div>
+        {filtered.length === 0 ? <p className="panel empty-state">No questions match your filters.</p> : (
+          <ul className="question-bank-list">
+            {filtered.map(question => {
+              const isOpen = expandedId === question.id;
+              const done = completedIds.has(question.id);
+              return (
+                <li key={question.id} className={isOpen ? "panel question-bank-card question-bank-card-open" : "panel question-bank-card"}>
+                  <div className="question-bank-meta">
+                    <span className="question-bank-difficulty" data-difficulty={question.difficulty}>{question.difficulty}</span>
+                    <button type="button" className="filter-button question-bank-done" aria-pressed={done}
+                      title={done ? "Mark as not done" : "Mark as done"} onClick={() => markDone(question.id)}>
+                      {done ? "✓ Done" : "Mark done"}
+                    </button>
+                  </div>
+                  <button type="button" className="practice-question-toggle" aria-expanded={isOpen} onClick={() => toggleExpand(question.id)}>
+                    <span>{question.question}</span>
+                    <span className="question-bank-chevron" aria-hidden="true">{isOpen ? "−" : "+"}</span>
                   </button>
-                  <span style={styles.chevron}>{isOpen ? "▲" : "▼"}</span>
-                </div>
-              </div>
-
-              <p style={{ ...styles.questionText, ...(done ? styles.questionDone : {}) }}>
-                {q.question}
-              </p>
-
-              {/* Expanded content */}
-              {isOpen && (
-                <div style={styles.expandedBody} onClick={(e) => e.stopPropagation()}>
-                  {/* Answer section */}
-                  <div style={styles.section}>
-                    <div style={styles.sectionHeader}>
-                      <span style={styles.sectionIcon}>📝</span>
-                      <span style={styles.sectionTitle}>Model Answer</span>
+                  {isOpen && (
+                    <div className="question-bank-expanded">
+                      <section className="question-bank-answer">
+                        <h3>Model answer</h3>
+                        {revealedAnswers[question.id] ? <pre>{question.answer}</pre> : (
+                          <button type="button" className="button button-secondary" onClick={() => revealAnswer(question.id)}>Reveal Answer</button>
+                        )}
+                      </section>
+                      <section className="question-bank-answer question-bank-tip">
+                        <h3>Interview tip</h3>
+                        {revealedTips[question.id] ? <p>{question.tip}</p> : (
+                          <button type="button" className="button button-secondary" onClick={() => revealTip(question.id)}>Show Tip</button>
+                        )}
+                      </section>
                     </div>
-                    {answered ? (
-                      <pre style={styles.answerText}>{q.answer}</pre>
-                    ) : (
-                      <button style={styles.revealBtn} onClick={(e) => revealAnswer(q.id, e)}>
-                        👁 Reveal Answer
-                      </button>
-                    )}
-                  </div>
-
-                  {/* Interview tip */}
-                  <div style={styles.tipSection}>
-                    <div style={styles.sectionHeader}>
-                      <span style={styles.sectionIcon}>💡</span>
-                      <span style={styles.sectionTitle}>Interview Tip</span>
-                    </div>
-                    {tipped ? (
-                      <p style={styles.tipText}>{q.tip}</p>
-                    ) : (
-                      <button style={styles.tipBtn} onClick={(e) => revealTip(q.id, e)}>
-                        ✨ Show Tip
-                      </button>
-                    )}
-                  </div>
-                </div>
-              )}
-            </div>
-          );
-        })}
-      </div>
+                  )}
+                </li>
+              );
+            })}
+          </ul>
+        )}
+      </section>
     </div>
   );
 }
-
-const styles = {
-  page: {
-    fontFamily: '"Segoe UI", system-ui, sans-serif',
-    backgroundColor: "#f8fafc",
-    minHeight: "100vh",
-    padding: "0 0 3rem",
-    color: "#1e293b",
-  },
-  header: {
-    backgroundColor: "#fff",
-    borderBottom: "1px solid #e2e8f0",
-    padding: "1.5rem 1.5rem 0",
-    position: "sticky",
-    top: 0,
-    zIndex: 10,
-    boxShadow: "0 2px 8px rgba(0,0,0,0.06)",
-  },
-  headerTop: {
-    display: "flex",
-    justifyContent: "space-between",
-    alignItems: "flex-start",
-    marginBottom: "1rem",
-  },
-  title: { margin: 0, fontSize: "1.4rem", fontWeight: 700, color: "#0f172a" },
-  subtitle: { margin: "0.25rem 0 0", fontSize: "0.875rem", color: "#64748b" },
-  progressBadge: {
-    display: "flex",
-    flexDirection: "column",
-    alignItems: "center",
-    gap: "4px",
-  },
-  progressLabel: { fontSize: "0.75rem", color: "#64748b", fontWeight: 500 },
-  tabs: { display: "flex", gap: "0.5rem", marginBottom: "0.75rem" },
-  tab: {
-    padding: "0.5rem 1rem",
-    borderWidth: "1px 1px 2px",
-    borderStyle: "solid",
-    borderColor: "#e2e8f0 #e2e8f0 transparent",
-    background: "#f8fafc",
-    borderRadius: "8px 8px 0 0",
-    cursor: "pointer",
-    fontSize: "0.875rem",
-    fontWeight: 500,
-    color: "#64748b",
-    transition: "all 0.15s",
-  },
-  tabActive: {
-    background: "#fff",
-    color: "#3b82f6",
-    borderColor: "#e2e8f0 #e2e8f0 #3b82f6",
-    fontWeight: 600,
-  },
-  filters: {
-    display: "flex",
-    gap: "0.75rem",
-    alignItems: "center",
-    padding: "0.75rem 0",
-    flexWrap: "wrap",
-  },
-  search: {
-    flex: 1,
-    minWidth: "180px",
-    padding: "0.5rem 0.75rem",
-    border: "1px solid #e2e8f0",
-    borderRadius: "8px",
-    fontSize: "0.875rem",
-    outline: "none",
-    background: "#f8fafc",
-  },
-  diffButtons: { display: "flex", gap: "0.4rem" },
-  diffBtn: {
-    padding: "0.35rem 0.75rem",
-    borderWidth: "1px",
-    borderStyle: "solid",
-    borderColor: "#e2e8f0",
-    borderRadius: "20px",
-    background: "#fff",
-    cursor: "pointer",
-    fontSize: "0.8rem",
-    fontWeight: 500,
-    color: "#64748b",
-    transition: "all 0.15s",
-  },
-  diffBtnActive: {
-    background: "#3b82f6",
-    color: "#fff",
-    borderColor: "#3b82f6",
-  },
-  list: { padding: "1.25rem 1.5rem", display: "flex", flexDirection: "column", gap: "0.75rem" },
-  empty: {
-    textAlign: "center",
-    padding: "2rem",
-    color: "#94a3b8",
-    fontSize: "0.95rem",
-  },
-  card: {
-    background: "#fff",
-    borderWidth: "1px",
-    borderStyle: "solid",
-    borderColor: "#e2e8f0",
-    borderRadius: "12px",
-    padding: "1rem 1.25rem",
-    cursor: "pointer",
-    transition: "box-shadow 0.15s, border-color 0.15s",
-    boxShadow: "0 1px 3px rgba(0,0,0,0.04)",
-  },
-  cardOpen: {
-    borderColor: "#3b82f6",
-    boxShadow: "0 0 0 3px rgba(59,130,246,0.08), 0 2px 8px rgba(0,0,0,0.08)",
-  },
-  cardDone: {
-    background: "#f0fdf4",
-    borderColor: "#86efac",
-  },
-  cardHeader: {
-    display: "flex",
-    justifyContent: "space-between",
-    alignItems: "center",
-    marginBottom: "0.5rem",
-  },
-  cardLeft: { display: "flex", alignItems: "center", gap: "0.5rem" },
-  cardRight: { display: "flex", alignItems: "center", gap: "0.75rem" },
-  qNumber: {
-    fontSize: "0.75rem",
-    fontWeight: 700,
-    color: "#94a3b8",
-    minWidth: "28px",
-  },
-  diffTag: {
-    fontSize: "0.7rem",
-    fontWeight: 600,
-    padding: "2px 8px",
-    borderRadius: "20px",
-    borderWidth: "1px",
-    borderStyle: "solid",
-    letterSpacing: "0.02em",
-  },
-  doneBtn: {
-    padding: "0.25rem 0.65rem",
-    borderWidth: "1px",
-    borderStyle: "solid",
-    borderColor: "#e2e8f0",
-    borderRadius: "6px",
-    background: "#f8fafc",
-    cursor: "pointer",
-    fontSize: "0.75rem",
-    fontWeight: 500,
-    color: "#64748b",
-    transition: "all 0.15s",
-  },
-  doneBtnActive: {
-    background: "#dcfce7",
-    borderColor: "#86efac",
-    color: "#16a34a",
-    fontWeight: 600,
-  },
-  chevron: { fontSize: "0.6rem", color: "#94a3b8" },
-  questionText: {
-    margin: 0,
-    fontSize: "0.95rem",
-    fontWeight: 500,
-    color: "#1e293b",
-    lineHeight: 1.5,
-  },
-  questionDone: { color: "#64748b", textDecoration: "line-through" },
-  expandedBody: {
-    marginTop: "1rem",
-    borderTop: "1px solid #f1f5f9",
-    paddingTop: "1rem",
-    display: "flex",
-    flexDirection: "column",
-    gap: "1rem",
-  },
-  section: {
-    background: "#f8fafc",
-    borderRadius: "10px",
-    padding: "1rem",
-    border: "1px solid #f1f5f9",
-  },
-  tipSection: {
-    background: "#fffbeb",
-    borderRadius: "10px",
-    padding: "1rem",
-    border: "1px solid #fef08a",
-  },
-  sectionHeader: { display: "flex", alignItems: "center", gap: "0.5rem", marginBottom: "0.75rem" },
-  sectionIcon: { fontSize: "1rem" },
-  sectionTitle: { fontSize: "0.8rem", fontWeight: 700, color: "#475569", textTransform: "uppercase", letterSpacing: "0.05em" },
-  answerText: {
-    margin: 0,
-    fontSize: "0.875rem",
-    color: "#334155",
-    lineHeight: 1.75,
-    whiteSpace: "pre-wrap",
-    fontFamily: '"Segoe UI", system-ui, sans-serif',
-  },
-  tipText: {
-    margin: 0,
-    fontSize: "0.875rem",
-    color: "#78350f",
-    lineHeight: 1.6,
-    fontStyle: "italic",
-  },
-  revealBtn: {
-    padding: "0.5rem 1.25rem",
-    background: "#3b82f6",
-    color: "#fff",
-    border: "none",
-    borderRadius: "8px",
-    cursor: "pointer",
-    fontWeight: 600,
-    fontSize: "0.875rem",
-  },
-  tipBtn: {
-    padding: "0.45rem 1rem",
-    background: "#fef9c3",
-    color: "#854d0e",
-    border: "1px solid #fde047",
-    borderRadius: "8px",
-    cursor: "pointer",
-    fontWeight: 600,
-    fontSize: "0.875rem",
-  },
-};

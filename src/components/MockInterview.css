@@ -1,25 +1,29 @@
-.mock-interview {
-  max-width: 52rem;
-  margin: 0 auto;
-  padding: 2rem 1.25rem 3rem;
-}
-
-.mock-interview h1 {
-  margin: 0 0 1.25rem;
-}
-
-.interview-panel {
-  padding: clamp(1rem, 4vw, 1.75rem);
-  border: 1px solid #e2e8f0;
-  border-radius: 1rem;
-  background: #fff;
-}
+.mock-interview { max-width: 58rem; }
 
 .interview-panel h2 {
   margin: 0 0 1.25rem;
   font-size: 1.25rem;
   line-height: 1.5;
 }
+
+.interview-setup-heading {
+  margin-bottom: 1.25rem;
+  padding-bottom: 1rem;
+  border-bottom: 1px solid var(--line);
+}
+
+.interview-setup-heading h2 { margin: 0; }
+.interview-setup-heading p { margin: .3rem 0 0; color: var(--muted); }
+
+.interview-question-heading {
+  margin-bottom: 1rem;
+  padding: clamp(.75rem, 3vw, 1.15rem);
+  border: 1px solid var(--brand-line);
+  border-radius: var(--radius);
+  background: var(--brand-soft);
+}
+
+.interview-question-heading h2 { margin: 0; }
 
 .interview-progress {
   display: flex;
@@ -32,8 +36,23 @@
 }
 
 .interview-progress span {
-  color: #4338ca;
+  color: var(--brand);
 }
+
+.interview-meter {
+  display: block;
+  width: 100%;
+  height: .35rem;
+  margin-bottom: .85rem;
+  border: 0;
+  border-radius: 1rem;
+  background: var(--line);
+  accent-color: var(--brand);
+}
+
+.interview-meter::-webkit-progress-bar { border-radius: 1rem; background: var(--line); }
+.interview-meter::-webkit-progress-value { border-radius: 1rem; background: var(--brand); }
+.interview-meter::-moz-progress-bar { border-radius: 1rem; background: var(--brand); }
 
 .interview-panel label {
   display: block;
@@ -41,11 +60,34 @@
   font-weight: 700;
 }
 
+.interview-settings {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 11rem), 1fr));
+  gap: 0.75rem;
+  margin-block-end: 1rem;
+}
+
+.interview-settings select {
+  display: block;
+  width: 100%;
+  margin-top: 0.4rem;
+  min-height: 2.75rem;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius);
+  padding: 0.55rem;
+  color: inherit;
+  background: var(--surface);
+  font: inherit;
+  font-weight: 400;
+}
+
+.interview-level { text-transform: capitalize; }
+
 .interview-panel textarea {
   width: 100%;
   min-height: 9rem;
   padding: 0.75rem;
-  border: 1px solid #94a3b8;
+  border: 1px solid var(--line-strong);
   border-radius: 0.5rem;
   color: inherit;
   font: inherit;
@@ -55,12 +97,12 @@
 
 .interview-status {
   min-height: 1.35rem;
-  color: #475569;
+  color: var(--muted);
   font-size: 0.9rem;
 }
 
 .mock-interview [role="alert"] {
-  color: #9f1239;
+  color: var(--danger);
 }
 
 .interview-actions {
@@ -71,18 +113,23 @@
 
 .mock-interview button {
   padding: 0.65rem 1rem;
-  border: 1px solid #4338ca;
+  border: 1px solid var(--brand);
   border-radius: 0.5rem;
-  color: #fff;
-  background: #4338ca;
+  color: var(--surface);
+  background: var(--brand);
   font: inherit;
   font-weight: 700;
   cursor: pointer;
 }
 
 .interview-actions button[type="button"] {
-  color: #3730a3;
-  background: #eef2ff;
+  border-color: var(--brand-line);
+  color: var(--brand-hover);
+  background: var(--brand-soft);
+}
+
+.mock-interview button:hover:not(:disabled) {
+  filter: brightness(.94);
 }
 
 .mock-interview button:disabled {
@@ -97,14 +144,17 @@
 }
 
 .interview-answers {
-  margin: 1.5rem 0;
+  margin: 1.4rem 0;
   padding-left: 1.5rem;
 }
+
+.interview-comparison::marker { color: var(--brand); font-weight: 750; }
+.interview-comparison > h3 { margin: 0 0 .65rem; overflow-wrap: anywhere; }
 
 .interview-comparison + .interview-comparison {
   margin-top: 1.75rem;
   padding-top: 1rem;
-  border-top: 1px solid #e2e8f0;
+  border-top: 1px solid var(--line);
 }
 
 .interview-attempts {
@@ -116,9 +166,9 @@
 .interview-attempt {
   min-width: 0;
   padding: 1rem;
-  border: 1px solid #e2e8f0;
+  border: 1px solid var(--line);
   border-radius: 0.75rem;
-  background: #f8fafc;
+  background: var(--surface-subtle);
 }
 
 .interview-attempt h4 {
@@ -130,12 +180,12 @@
 }
 
 .interview-feedback {
-  border-top: 1px solid #e2e8f0;
+  border-top: 1px solid var(--line);
 }
 
 .interview-rubric-score,
 .interview-score-change {
-  color: #3730a3;
+  color: var(--brand-hover);
 }
 
 .interview-rubric-score strong {
@@ -160,16 +210,16 @@
 .interview-feedback blockquote {
   margin: 0.5rem 0 0;
   padding-left: 0.65rem;
-  border-left: 2px solid #a5b4fc;
-  color: #475569;
+  border-left: 2px solid var(--brand-line);
+  color: var(--muted);
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
 
 .mock-interview .interview-secondary {
-  color: #3730a3;
-  background: #eef2ff;
-  border-color: #c7d2fe;
+  color: var(--brand-hover);
+  background: var(--brand-soft);
+  border-color: var(--brand-line);
 }
 
 .interview-comparison > .interview-secondary,
