@@ -14,6 +14,8 @@ An earlier run accepted three of six responses. The validator previously require
 
 This pilot measures six samples against a directional expectation. To reproduce it, submit the longer answers as your first attempts, save each concise answer as the retry, and request feedback for both. Scores and timings can vary across runs.
 
+The validator now normalizes Unicode, smart quotes, and whitespace before checking excerpts, then requests one replacement response if validation fails. Mocked integration tests cover both recovery and rejection of unsupported quotes. The table records the original live run. The updated validator has not been evaluated on the full live sample set.
+
 ## Synthetic answers
 
 ### React

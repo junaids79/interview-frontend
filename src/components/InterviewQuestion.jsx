@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { requestApi } from '../api';
 import { cacheDraft, readDraft } from '../interviewDrafts';
 
-export default function InterviewQuestion({ session, token, onUpdate, onSignOut }) {
+export default function InterviewQuestion({ session, onUpdate, onSignOut }) {
   const [answer, setAnswer] = useState(() => readDraft(session));
   const [pending, setPending] = useState(null);
   const [error, setError] = useState('');
@@ -25,7 +25,7 @@ export default function InterviewQuestion({ session, token, onUpdate, onSignOut 
 
     try {
       const updated = await requestApi(`/interviews/${session.id}/${submit ? 'answers' : 'draft'}`, {
-        token,
+
         method: submit ? 'POST' : 'PATCH',
         signal: controller.signal,
         body: {
@@ -52,7 +52,7 @@ export default function InterviewQuestion({ session, token, onUpdate, onSignOut 
       activeRequest.current = null;
       if (!controller.signal.aborted) setPending(null);
     }
-  }, [session, token, onUpdate, onSignOut]);
+  }, [session, onUpdate, onSignOut]);
 
   useEffect(() => {
     if (!dirty || pending || error) return;

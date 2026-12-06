@@ -52,7 +52,7 @@ function ScoreChange({ initial, retry }) {
   );
 }
 
-export default function InterviewComparison({ question, sessionId, token, feedbackAvailable, onUpdate, onSignOut }) {
+export default function InterviewComparison({ question, sessionId, feedbackAvailable, onUpdate, onSignOut }) {
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState('');
   const [pending, setPending] = useState('');
@@ -71,7 +71,7 @@ export default function InterviewComparison({ question, sessionId, token, feedba
     try {
       const path = `/interviews/${sessionId}/questions/${encodeURIComponent(question.key)}`;
       const updated = await requestApi(`${path}/${isSavingRetry ? 'retry' : 'feedback'}`, {
-        token,
+
         signal: controller.signal,
         body: isSavingRetry ? { answer: draft } : { attempt: action },
       });

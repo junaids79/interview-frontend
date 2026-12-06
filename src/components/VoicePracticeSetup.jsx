@@ -1,7 +1,7 @@
 import React from 'react';
 import { practiceModes } from '../practiceQuestions';
 
-export default function VoicePracticeSetup({ mode, hasQuestion, busy, onModeChange, onQuestion, onBrowse }) {
+export default function VoicePracticeSetup({ mode, hasQuestion, busy, loading, onModeChange, onQuestion, onBrowse }) {
   return (
     <section className="panel" aria-label="Voice practice setup">
       <fieldset className="practice-topics" disabled={busy}>
@@ -15,7 +15,7 @@ export default function VoicePracticeSetup({ mode, hasQuestion, busy, onModeChan
       </fieldset>
       <div className="practice-tools">
         <button type="button" className="button" disabled={busy} onClick={onQuestion}>
-          {hasQuestion ? 'New question' : 'Get a practice question'}
+          {loading ? 'Loading question…' : hasQuestion ? 'New question' : 'Get a practice question'}
         </button>
         <button type="button" className="text-button" onClick={onBrowse}>Browse question bank</button>
       </div>

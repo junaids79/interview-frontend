@@ -1,0 +1,4 @@
+.rubric-feedback { display: grid; min-width: 0; gap: .75rem; overflow-wrap: anywhere; }
+.rubric-feedback p { margin: 0; }
+.rubric-feedback ul { display: grid; gap: .65rem; margin: 0; padding-left: 1.25rem; }
+.rubric-feedback blockquote { margin: .25rem 0 0; padding-left: .6rem; border-left: 2px solid var(--brand-line); color: var(--muted); white-space: pre-wrap; }

@@ -1,115 +1,152 @@
-import React, { useCallback, useState, useEffect } from 'react';
+import React, { lazy, Suspense, useCallback, useState, useEffect } from 'react';
 import AppNavigation from './components/AppNavigation';
-import PracticeQuestionSet from './components/PracticeQuestionSet';
 import Footer from './components/Footer';
-import HowItWorksSection from './components/HowItWorksSection';
-import TipsSection from './components/TipsSection';
 import AuthPage from './AuthPage';
-import VideoAnalysis from './components/VideoAnalysis';
-import MyReports from './components/MyReports';
-import MockInterview from './components/MockInterview';
 import PracticeFormats from './components/PracticeFormats';
-import VoicePractice from './components/VoicePractice';
 import { clearDraftCache } from './interviewDrafts';
 import { requestApi } from './api';
 import { isReportSection, pageFromHash } from './navigation';
 
+const PracticeQuestionSet = lazy(() => import('./components/PracticeQuestionSet'));
+const HowItWorksSection = lazy(() => import('./components/HowItWorksSection'));
+const TipsSection = lazy(() => import('./components/TipsSection'));
+const VideoAnalysis = lazy(() => import('./components/VideoAnalysis'));
+const MyReports = lazy(() => import('./components/MyReports'));
+const MockInterview = lazy(() => import('./components/MockInterview'));
+const VoicePractice = lazy(() => import('./components/VoicePractice'));
+
 export default function App() {
-  const [session, setSession] = useState(null);
+  const [user, setUser] = useState(null);
   const [isRestoring, setIsRestoring] = useState(true);
+  const [slowRestore, setSlowRestore] = useState(false);
   const [restoreError, setRestoreError] = useState(false);
   const [restoreAttempt, setRestoreAttempt] = useState(0);
+  const [logoutPending, setLogoutPending] = useState(false);
+  const [logoutError, setLogoutError] = useState('');
 
-  const signOut = useCallback(() => {
-    localStorage.removeItem('token');
-    localStorage.removeItem('user');
+  const clearSession = useCallback(() => {
     clearDraftCache();
-    setSession(null);
+    setUser(null);
   }, []);
+
+  async function signOut() {
+    setLogoutPending(true);
+    setLogoutError('');
+    try {
+      await requestApi('/auth/logout', { method: 'POST', timeout: 15_000 });
+      clearSession();
+    } catch {
+      setLogoutError('Could not sign out. Check your connection and try again.');
+    } finally {
+      setLogoutPending(false);
+    }
+  }
 
   useEffect(() => {
     const controller = new AbortController();
-    const token = localStorage.getItem('token');
-
+    try {
+      localStorage.removeItem('token');
+      localStorage.removeItem('user');
+    } catch {
+      // Authentication works when browser storage is disabled.
+    }
+    const notice = setTimeout(() => setSlowRestore(true), 3500);
     async function restoreSession() {
       try {
-        if (!token) return;
-        const { user } = await requestApi('/auth/me', { token, signal: controller.signal });
-        if (!controller.signal.aborted) setSession({ token, user });
+        const data = await requestApi('/auth/me', { signal: controller.signal, timeout: 25_000 });
+        if (!controller.signal.aborted) setUser(data.user);
       } catch (error) {
         if (controller.signal.aborted) return;
-        if (error.status === 401 || error.status === 404) signOut();
+        if (error.status === 401) clearSession();
         else setRestoreError(true);
       } finally {
+        clearTimeout(notice);
         if (!controller.signal.aborted) setIsRestoring(false);
       }
     }
-
     restoreSession();
-    return () => controller.abort();
-  }, [restoreAttempt, signOut]);
+    return () => { controller.abort(); clearTimeout(notice); };
+  }, [restoreAttempt, clearSession]);
 
-  if (isRestoring) return <main className="restore-session"><p role="status">Checking your session…</p></main>;
-  if (restoreError) {
-    return (
-      <main className="restore-session">
-        <p role="alert">Could not check your session. Please try again.</p>
-        <button type="button" className="button" onClick={() => {
-          setRestoreError(false);
-          setIsRestoring(true);
-          setRestoreAttempt(count => count + 1);
-        }}>Try again</button>
-        <button type="button" className="button button-secondary" onClick={() => { signOut(); setRestoreError(false); }}>Sign out</button>
-      </main>
-    );
-  }
-  if (!session) {
-    return <AuthPage onAuthSuccess={nextSession => {
-      localStorage.setItem('token', nextSession.token);
-      localStorage.removeItem('user');
-      setSession(nextSession);
-    }} />;
-  }
+  if (isRestoring) return (
+    <main className="restore-session">
+      <p role="status">{slowRestore ? 'The server may be waking up. Checking your session…' : 'Checking your session…'}</p>
+    </main>
+  );
+  if (restoreError) return (
+    <main className="restore-session">
+      <p role="alert">Could not reach the server to check your session. If it is waking up, try again shortly.</p>
+      <button type="button" className="button" onClick={() => {
+        setRestoreError(false);
+        setSlowRestore(false);
+        setIsRestoring(true);
+        setRestoreAttempt(count => count + 1);
+      }}>Try again</button>
+    </main>
+  );
+  if (!user) return <AuthPage onAuthSuccess={setUser} />;
 
-  return <InterviewApp key={session.token} {...session} onSignOut={signOut} />;
+  return <InterviewApp user={user} onSignOut={signOut} onSessionExpired={clearSession}
+    logoutPending={logoutPending} logoutError={logoutError} />;
 }
 
-function InterviewApp({ user, token, onSignOut }) {
-  const [currentPage, setPage] = useState(() => pageFromHash(window.location.hash));
+function InterviewApp({ user, onSignOut, onSessionExpired, logoutPending, logoutError }) {
+  const [location, setLocation] = useState(() => {
+    const hash = window.location.hash;
+    return { hash, voiceVisited: pageFromHash(hash) === 'voice-practice' };
+  });
   const [latestReportId, setLatestReportId] = useState(null);
+  const currentPage = pageFromHash(location.hash);
+  const syncLocation = useCallback(() => {
+    const hash = window.location.hash;
+    setLocation(previous => ({ hash, voiceVisited: previous.voiceVisited || pageFromHash(hash) === 'voice-practice' }));
+  }, []);
+
+  useEffect(() => {
+    window.addEventListener('popstate', syncLocation);
+    window.addEventListener('hashchange', syncLocation);
+    return () => {
+      window.removeEventListener('popstate', syncLocation);
+      window.removeEventListener('hashchange', syncLocation);
+    };
+  }, [syncLocation]);
+
+  const navigateHash = hash => {
+    if (hash !== window.location.hash) window.history.pushState(null, '', hash);
+    syncLocation();
+    window.scrollTo(0, 0);
+  };
 
   const setCurrentPage = page => {
-    const [section] = window.location.hash.split('/');
-    if (page !== 'reports' || !isReportSection(section)) {
-      const url = page === 'home' ? window.location.pathname + window.location.search : `#${page}`;
-      window.history.replaceState(null, '', url);
-    }
-    window.scrollTo(0, 0);
-    setPage(page);
+    if (page === 'reports' && isReportSection(location.hash.split('/')[0])) return;
+    navigateHash('#' + page);
   };
 
   const renderPage = content => (
     <div className="app-shell">
-      <AppNavigation currentPage={currentPage} user={user} onNavigate={setCurrentPage} onSignOut={onSignOut} />
-      <VoicePractice active={currentPage === 'voice-practice'} token={token} onSignOut={onSignOut}
-        onNavigate={setCurrentPage} onReportSaved={setLatestReportId} />
-      {content}
+      <AppNavigation currentPage={currentPage} user={user} onNavigate={setCurrentPage} onSignOut={onSignOut} logoutPending={logoutPending} />
+      {logoutError && <p className="page-width" role="alert">{logoutError}</p>}
+      <Suspense fallback={<main className="restore-session"><p role="status">Loading page…</p></main>}>
+        {location.voiceVisited && <VoicePractice active={currentPage === 'voice-practice'} onSignOut={onSessionExpired}
+          onNavigate={setCurrentPage} onReportSaved={setLatestReportId} />}
+        {content}
+      </Suspense>
       <Footer currentPage={currentPage} onNavigate={setCurrentPage} />
     </div>
   );
 
   if (currentPage === 'interview') {
-    return renderPage(<MockInterview token={token} onSignOut={onSignOut} />);
+    return renderPage(<MockInterview onSignOut={onSessionExpired} />);
   }
 
   if (currentPage === 'reports') {
-    return renderPage(<MyReports token={token} onSignOut={onSignOut} latestReportId={latestReportId} />);
+    return renderPage(<MyReports onSignOut={onSessionExpired} latestReportId={latestReportId} hash={location.hash} onNavigate={navigateHash} />);
   }
 
   if (currentPage === 'voice-practice') return renderPage(null);
 
   if (currentPage === 'camera-practice') {
-    return renderPage(<VideoAnalysis token={token} onSignOut={onSignOut} />);
+    return renderPage(<VideoAnalysis onSignOut={onSessionExpired} />);
   }
 
   if (currentPage === 'practice-set') {

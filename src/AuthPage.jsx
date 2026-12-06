@@ -35,8 +35,8 @@ export default function AuthPage({ onAuthSuccess }) {
       const data = await requestApi(`/auth${endpoint}`, { body });
 
       // Guard: make sure we got a valid user object back
-      if (!data.user || !data.token) {
-        setError('Server returned an invalid response. Check backend logs.');
+      if (!data.user) {
+        setError('The server did not return your account. Try again.');
         return;
       }
 
@@ -46,7 +46,7 @@ export default function AuthPage({ onAuthSuccess }) {
         name: data.user.name || data.user.email?.split('@')[0] || 'User',
       };
 
-      onAuthSuccess({ user: safeUser, token: data.token });
+      onAuthSuccess(safeUser);
     } catch (err) {
       setError(err.status ? err.message : 'Cannot reach the server. Please try again.');
     } finally {

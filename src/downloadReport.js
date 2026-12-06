@@ -1,6 +1,5 @@
-import jsPDF from 'jspdf';
-
-export function downloadReport(report) {
+export async function downloadReport(report) {
+  const { jsPDF } = await import('jspdf');
   const doc = new jsPDF();
   const pageBottom = doc.internal.pageSize.getHeight() - 20;
   const textWidth = doc.internal.pageSize.getWidth() - 40;
@@ -25,8 +24,15 @@ export function downloadReport(report) {
   addText(`Question: ${report.question}`);
   addText(`Answer: ${report.transcript}`);
   if (report.feedback) addText(`Feedback: ${report.feedback}`);
-  if (report.strengths) addText(`Strengths: ${report.strengths}`);
-  if (report.weaknesses) addText(`Areas to improve: ${report.weaknesses}`);
+  if (report.rubricFeedback) {
+    for (const { label, score, explanation, evidence } of report.rubricFeedback.criteria) {
+      addText(`${label} (${score}/4): ${explanation}`);
+      if (evidence) addText(`Evidence: ${evidence}`);
+    }
+    addText(`Next step: ${report.rubricFeedback.nextStep}`);
+  }
+  if (report.strengths?.length) addText(`Strengths: ${[].concat(report.strengths).join('; ')}`);
+  if (report.weaknesses?.length) addText(`Areas to improve: ${[].concat(report.weaknesses).join('; ')}`);
   if (report.detailedAnalysis) addText(`Detailed analysis: ${report.detailedAnalysis}`);
   doc.save('Interview_Practice_Report.pdf');
 }

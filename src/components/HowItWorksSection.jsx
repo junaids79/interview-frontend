@@ -27,8 +27,8 @@ const steps = [
     number: '04',
     title: 'Review your feedback',
     description:
-      'Review scores for confidence, clarity, and technical depth, along with strengths and areas to improve.',
-    detail: 'Scored out of 10 across 3 dimensions',
+      'Review your rubric scores, evidence from the transcript, and a concrete next step.',
+    detail: 'Rubric feedback is saved in My Reports',
   },
   {
     number: '05',

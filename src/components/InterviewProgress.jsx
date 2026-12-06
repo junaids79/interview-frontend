@@ -4,13 +4,13 @@ import './InterviewProgress.css';
 
 const dateFormat = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium' });
 
-export default function InterviewProgress({ token, onSignOut, onOpen }) {
+export default function InterviewProgress({ onSignOut, onOpen }) {
   const [status, setStatus] = useState({ loading: true });
   const [reload, setReload] = useState(0);
 
   useEffect(() => {
     const controller = new AbortController();
-    requestApi('/interviews/progress', { token, signal: controller.signal })
+    requestApi('/interviews/progress', { signal: controller.signal })
       .then(data => { if (!controller.signal.aborted) setStatus({ data }); })
       .catch(error => {
         if (controller.signal.aborted) return;
@@ -18,7 +18,7 @@ export default function InterviewProgress({ token, onSignOut, onOpen }) {
         else setStatus({ error: true });
       });
     return () => controller.abort();
-  }, [token, onSignOut, reload]);
+  }, [onSignOut, reload]);
 
   if (status.loading) return <p role="status">Loading your progress…</p>;
   if (status.error) return (

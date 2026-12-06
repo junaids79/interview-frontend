@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 
-export default function ProfileMenu({ userName, onSignOut }) {
+export default function ProfileMenu({ userName, onSignOut, pending }) {
   const [openMode, setOpenMode] = useState(null);
   const profile = useRef(null);
   const trigger = useRef(null);
@@ -56,7 +56,7 @@ export default function ProfileMenu({ userName, onSignOut }) {
         <span className="app-profile-chevron" aria-hidden="true" />
       </button>
       <div className="app-profile-menu" id="app-profile-menu" hidden={!open}>
-        <button type="button" className="app-signout" onClick={onSignOut}>Sign Out</button>
+        <button type="button" className="app-signout" onClick={onSignOut} disabled={pending}>{pending ? 'Signing out…' : 'Sign Out'}</button>
       </div>
     </div>
   );

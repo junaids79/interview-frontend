@@ -70,9 +70,6 @@
 .video-metrics dt { font-size: .85rem; color: var(--muted); }
 .video-metrics dd { margin: .2rem 0 0; color: var(--brand-hover); font-size: 1.1rem; font-weight: 750; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
 .video-feedback { display: grid; justify-items: start; gap: .6rem; border-top: 1px solid var(--line); padding-top: .9rem; }
-.video-answer-feedback { display: grid; min-width: 0; gap: .7rem; overflow-wrap: anywhere; }
-.video-answer-feedback ul { display: grid; gap: .65rem; margin: 0; padding-left: 1.25rem; }
-.video-answer-feedback blockquote { margin: .25rem 0 0; padding-left: .6rem; border-left: 2px solid var(--brand-line); color: var(--muted); white-space: pre-wrap; }
 .video-error { padding: .65rem .75rem; border: 1px solid var(--danger-line); border-radius: var(--radius); background: var(--danger-soft); }
 @media (max-width: 49rem) {
   .video-setup-layout, .video-review-layout { grid-template-columns: minmax(0, 1fr); }

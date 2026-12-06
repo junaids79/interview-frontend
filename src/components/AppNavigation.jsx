@@ -3,7 +3,7 @@ import { mainLinks, recordingLinks } from '../navigation';
 import PracticeIcon from './PracticeIcon';
 import ProfileMenu from './ProfileMenu';
 
-export default function AppNavigation({ currentPage, user, onNavigate, onSignOut }) {
+export default function AppNavigation({ currentPage, user, onNavigate, onSignOut, logoutPending }) {
   const [menuOpen, setMenuOpen] = useState(false);
   const userName = user?.name?.trim().split(/\s+/)[0] || 'User';
 
@@ -35,7 +35,7 @@ export default function AppNavigation({ currentPage, user, onNavigate, onSignOut
           ))}
         </div>
         <div className="app-account">
-          <ProfileMenu userName={userName} onSignOut={onSignOut} />
+          <ProfileMenu userName={userName} onSignOut={onSignOut} pending={logoutPending} />
           <button type="button" className="app-menu-toggle" aria-expanded={menuOpen} aria-controls="app-nav-links" onClick={() => setMenuOpen(open => !open)}>
             {menuOpen ? 'Close' : 'Menu'}
           </button>

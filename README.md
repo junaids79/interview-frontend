@@ -1,81 +1,49 @@
 # AI Interview Pro
 
-AI Interview Pro is a full-stack practice app for junior developers. Candidates choose a topic, difficulty, and interview length, resume a saved draft after refreshing, and compare their original answer with a retry using rubric-based feedback.
+AI Interview Pro is a full-stack practice app for junior developers. Practice aloud, record a video locally, or complete a written mock interview. Review rubric evidence, saved reports, and progress across attempts.
 
-[Watch the captioned walkthrough](docs/demo-walkthrough.mp4) · [Run locally](#run-locally) · [Read the feedback evaluation](docs/feedback-evaluation.md) · [Browse the backend](https://github.com/junaids79/interview-backend)
+[Watch the original walkthrough](docs/demo-walkthrough.mp4) · [Run locally](#run-locally) · [Feedback evaluation](docs/feedback-evaluation.md) · [Backend repository](https://github.com/junaids79/interview-backend)
 
 ## Architecture
 
 ```mermaid
 flowchart LR
-    Client["React and Vite<br/>Interview, comparison, reports"]
-    API["Express API<br/>JWT auth and ownership checks"]
-    DB[("MongoDB<br/>Users, interview sessions, reports")]
-    Groq["Groq<br/>Structured rubric feedback"]
+    Client["React and Vite<br/>Voice, camera, written interviews"]
+    API["Express API<br/>Cookie sessions, quotas and validation"]
+    DB[("MongoDB<br/>Users, sessions, rate limits, answers, reports")]
+    AI["Groq or Claude<br/>Structured rubric feedback"]
 
-    Client <-->|Drafts, answers, reports| API
+    Client <-->|Same-origin API requests| API
     API <-->|Owner-scoped reads and writes| DB
-    API <-->|Question, rubric, selected answer| Groq
+    API <-->|Question, rubric and answer text| AI
 ```
 
-The client handles the practice workflow and draft recovery. Express owns authentication, persistence, and scoring requests. Groq supplies feedback for a submitted answer on demand. The API checks scores and quotes before saving the feedback.
+Voice Practice loads a question from the API and lets the user record or type a transcript. Express requests rubric feedback and saves the validated report with a score scaled to 10. Camera Practice keeps recordings in the browser and sends only text when the user requests feedback. Written mock interviews use autosave, revision checks, and original-versus-retry comparisons. Existing voice reports are identified as legacy scores.
 
 ## What to try
 
-1. Create a test account, open **Mock Interview**, and choose an interview with at least two questions.
-2. Answer question one. Type part of question two and wait for **Draft saved**. Refresh the page to see the question and draft restored.
-3. Finish the interview and choose **Get AI feedback**. Open **Rubric evidence** to see why each score was assigned.
-4. Choose **Retry this question**, submit a revised answer, and request feedback again. Compare both attempts and refresh to confirm the comparison persists.
-5. Open **My Reports → Progress** to see completed interviews, practice by topic, and retry comparisons. **Interview History** opens a past session and its saved questions.
-
-The walkthrough uses a sample account and replays Groq feedback generated for those same synthetic answers.
-
-## Engineering decisions
-
-| Problem | Approach |
-| --- | --- |
-| A refresh interrupts a draft save | MongoDB stores confirmed drafts. A session-scoped browser copy protects recent edits while a request is pending. |
-| Two tabs edit the same interview | The API checks the saved revision before accepting edits. Stale writes return the current session so the UI can recover. |
-| Requests repeat after a lost response | Submitting the same answer again returns the existing result. Report and feedback writes are also protected against duplicate work. |
-| Reports or answers belong to another account | The API derives the owner from the authenticated identity and includes that owner in database queries. |
-| A model quotes text the candidate never wrote | The API checks each quote against the submitted answer before storing the result. Both attempts use the same rubric. |
+1. Create an account and open **Voice Practice**. Choose a question, record or type an answer, then analyze it. Open the saved report in **My Reports**.
+2. Start a **Mock Interview** with at least two questions. Answer the first, save a draft for the second, and refresh. Complete the interview and compare feedback on an original answer and a retry.
+3. Record and replay a short clip in **Camera Practice**. Edit the transcript and request feedback. The clip stays in the browser.
+4. Open **My Reports → Progress** and **Interview History** to see saved results by topic and attempt.
 
 ## Run locally
 
-Use Node.js 24 and a MongoDB connection. The frontend and backend are separate repositories, so use matching checkouts.
+Use Node.js 24 and MongoDB. Use matching frontend and backend checkouts.
 
-In the backend folder, install dependencies and add the following to `.env` using your own values.
+1. In the backend repository, set `MONGO_URI`, `JWT_SECRET` and `GROQ_API_KEY` in an ignored `.env` file. Use a random JWT secret of at least 32 bytes. The Groq key is optional for browsing and written practice without feedback.
+2. Run `npm ci` and `npm run dev` in the backend repository. The API defaults to port 5000.
+3. Run `npm ci` and `npm run dev` in the frontend repository. Vite forwards `/api` to the backend on port 5000. If the backend runs at another address, set `API_PROXY_TARGET` before starting Vite.
 
-```dotenv
-MONGO_URI=mongodb://127.0.0.1:27017/interview_pro
-JWT_SECRET=replace_with_your_random_secret
-GROQ_API_KEY=replace_with_your_groq_key
-```
-
-```sh
-npm ci
-npm run dev
-```
-
-The Express API listens on port 5000 by default. The Groq key enables scoring and stays in the backend environment.
-
-Open a second terminal in the frontend folder.
-
-```sh
-npm ci
-npm run dev
-```
-
-Open [Mock Interview locally](http://localhost:5173/#interview) and sign in. To use an API on a different host, set `VITE_API_BASE_URL` to its URL ending in `/api` before building the frontend.
+[Open Mock Interview locally](http://localhost:5173/#interview)
 
 ## Verification
 
-The [frontend CI workflow](.github/workflows/ci.yml) runs `npm ci`, `npm run lint`, and `npm run build` on pull requests and pushes to `main` and `portfolio-release`. Run the same commands from the frontend folder to verify a local checkout.
-
-The backend repository runs `npm test` against a temporary MongoDB instance in GitHub Actions. The integration tests cover account isolation, draft recovery, repeated submissions, history pagination, feedback validation, provider rate limits, and text-only video feedback. Run `npm test` from the backend folder with a local MongoDB server to reproduce the tests.
+Frontend CI runs `npm ci`, `npm audit --omit=dev`, `npm run lint`, `npm test`, and `npm run build`. The frontend tests cover browser draft recovery, autosave, and speech restart. The backend CI starts MongoDB and runs authentication, quota, report, pagination, and interview integration tests with mocked AI responses.
 
 ## Deploy the demo
 
-1. Deploy the matching backend checkout to Render using Node.js 24, `npm ci` as the build command, and `npm start` as the start command. Set the health check path to `/api/health` and add `MONGO_URI`, `JWT_SECRET`, and `GROQ_API_KEY` in the Render service environment. [Render Express deployment](https://render.com/docs/deploy-node-express-app)
-2. Deploy the matching frontend checkout to Vercel with `npm run build` and output directory `dist`. Set `VITE_API_BASE_URL` to the Render HTTPS URL ending in `/api`, then build again after changing it. [Vite on Vercel](https://vercel.com/docs/frameworks/frontend/vite)
-3. Verify that `GET /api/health` returns `200` and `GET /api/interviews` returns `401` when signed out. Use a sample account on the public frontend to save and reopen a draft, compare a scored retry, and open the completed session from My Reports. Record a short video, play it back, and request feedback on its transcript.
+1. Deploy the backend to Render using Node.js 24, `npm ci` to build, and `npm start` to start. Configure `MONGO_URI`, `JWT_SECRET`, and a provider key. Set the health check path to `/api/health`. [Render Express deployment](https://render.com/docs/deploy-node-express-app)
+2. Point the `/api` rewrite in `vercel.json` at the Render service. Deploy the frontend to Vercel using `npm run build` and output directory `dist`. Browser requests use the same-origin rewrite so the session cookie works. [Vite on Vercel](https://vercel.com/docs/frameworks/frontend/vite)
+3. Set the backend `FRONTEND_ORIGINS` to the frontend origins if they differ from the default production URL. Deploy both repositories together. Existing sessions from the token-based release require signing in again.
+4. Verify the health check, sign in, complete a voice report, and open it from **My Reports**.

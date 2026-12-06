@@ -6,7 +6,7 @@ import InterviewSetup from './InterviewSetup';
 import PracticeIcon from './PracticeIcon';
 import './MockInterview.css';
 
-export default function MockInterview({ token, onSignOut }) {
+export default function MockInterview({ onSignOut }) {
   const [session, setSession] = useState(null);
   const [feedbackProvider, setFeedbackProvider] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -20,7 +20,7 @@ export default function MockInterview({ token, onSignOut }) {
   useEffect(() => {
     const controller = new AbortController();
     request.current = controller;
-    requestApi('/interviews', { token, signal: controller.signal })
+    requestApi('/interviews', { signal: controller.signal })
       .then(({ active, latestCompleted, feedbackProvider }) => {
         if (controller.signal.aborted) return;
         setSession(active ?? latestCompleted);
@@ -40,14 +40,14 @@ export default function MockInterview({ token, onSignOut }) {
         if (!controller.signal.aborted) setLoading(false);
       });
     return () => controller.abort();
-  }, [token, onSignOut, reload]);
+  }, [onSignOut, reload]);
 
   const startInterview = async settings => {
     const signal = request.current.signal;
     setStarting(true);
     setStartError('');
     try {
-      const nextSession = await requestApi('/interviews', { token, body: settings, signal });
+      const nextSession = await requestApi('/interviews', { body: settings, signal });
       if (!signal.aborted) {
         setSession(nextSession);
         setShowSetup(false);
@@ -81,20 +81,20 @@ export default function MockInterview({ token, onSignOut }) {
       )}
       {startError && <p role="alert">{startError}</p>}
       {!loading && !loadError && (!session || showSetup) && (
-        <InterviewSetup token={token} onSignOut={onSignOut} onStart={startInterview} starting={starting}
+        <InterviewSetup onSignOut={onSignOut} onStart={startInterview} starting={starting}
           canCancel={Boolean(session)} onCancel={() => { setShowSetup(false); setStartError(''); }} />
       )}
       {session?.status === 'in-progress' && (
         <InterviewQuestion
           key={`${session.id}:${session.currentQuestion}`}
           session={session}
-          token={token}
+
           onUpdate={setSession}
           onSignOut={onSignOut}
         />
       )}
       {session?.status === 'completed' && !showSetup && (
-        <CompletedInterview session={session} token={token} feedbackProvider={feedbackProvider} onUpdate={setSession} onSignOut={onSignOut}>
+        <CompletedInterview session={session} feedbackProvider={feedbackProvider} onUpdate={setSession} onSignOut={onSignOut}>
           <button type="button" onClick={() => setShowSetup(true)}>Start another interview</button>
         </CompletedInterview>
       )}

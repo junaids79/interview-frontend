@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { requestApi } from '../api';
 
-export default function InterviewSetup({ token, onSignOut, onStart, starting, canCancel, onCancel }) {
+export default function InterviewSetup({ onSignOut, onStart, starting, canCancel, onCancel }) {
   const [options, setOptions] = useState(null);
   const [settings, setSettings] = useState(null);
   const [error, setError] = useState(false);
@@ -9,7 +9,7 @@ export default function InterviewSetup({ token, onSignOut, onStart, starting, ca
 
   useEffect(() => {
     const controller = new AbortController();
-    requestApi('/interviews/options', { token, signal: controller.signal })
+    requestApi('/interviews/options', { signal: controller.signal })
       .then(data => { if (!controller.signal.aborted) setOptions(data); })
       .catch(err => {
         if (controller.signal.aborted) return;
@@ -17,7 +17,7 @@ export default function InterviewSetup({ token, onSignOut, onStart, starting, ca
         else setError(true);
       });
     return () => controller.abort();
-  }, [token, onSignOut, reload]);
+  }, [onSignOut, reload]);
 
   const selected = settings ?? options?.defaults;
 

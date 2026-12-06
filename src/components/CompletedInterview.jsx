@@ -2,7 +2,7 @@ import React from 'react';
 import InterviewComparison from './InterviewComparison';
 import './MockInterview.css';
 
-export default function CompletedInterview({ session, token, feedbackProvider, onUpdate, onSignOut, children }) {
+export default function CompletedInterview({ session, feedbackProvider, onUpdate, onSignOut, children }) {
   const updateQuestion = updated => onUpdate(previous => previous?.id === session.id ? {
     ...previous,
     questions: previous.questions.map(question => question.key === updated.key ? updated : question),
@@ -24,7 +24,7 @@ export default function CompletedInterview({ session, token, feedbackProvider, o
             key={`${session.id}:${question.key}`}
             question={question}
             sessionId={session.id}
-            token={token}
+
             feedbackAvailable={Boolean(feedbackProvider)}
             onSignOut={onSignOut}
             onUpdate={updateQuestion}

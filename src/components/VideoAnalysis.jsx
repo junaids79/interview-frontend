@@ -1,6 +1,8 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { requestApi } from '../api';
-import { practiceModes, randomPracticeQuestion } from '../practiceQuestions';
+import { practiceModes, requestPracticeQuestion } from '../practiceQuestions';
+import { startSpeechCapture } from '../speechCapture';
+import RubricFeedback from './RubricFeedback';
 import PracticeIcon from './PracticeIcon';
 import './VideoAnalysis.css';
 
@@ -29,26 +31,7 @@ function PrivacyNote() {
   return <p className="video-note"><strong>Video stays in your browser.</strong></p>;
 }
 
-function AnswerFeedback({ feedback }) {
-  return (
-    <div className="video-answer-feedback">
-      <p><strong>{feedback.total}/{feedback.maximum}</strong> rubric points</p>
-      <ul>
-        {feedback.criteria.map(criterion => (
-          <li key={criterion.key}>
-            <strong>{criterion.label} · {criterion.score}/4</strong>
-            <p>{criterion.explanation}</p>
-            {criterion.evidence && <blockquote>{criterion.evidence}</blockquote>}
-          </li>
-        ))}
-      </ul>
-      {feedback.missingConcept && <p><strong>What to add</strong><br />{feedback.missingConcept}</p>}
-      <p><strong>Next step</strong><br />{feedback.nextStep}</p>
-    </div>
-  );
-}
-
-export default function VideoAnalysis({ token, onSignOut }) {
+export default function VideoAnalysis({ onSignOut }) {
   const cameraRequest = useRef(null);
   const streamRef = useRef(null);
   const videoRef = useRef(null);
@@ -56,12 +39,14 @@ export default function VideoAnalysis({ token, onSignOut }) {
   const attemptRef = useRef(null);
   const playbackRef = useRef('');
   const feedbackRequest = useRef(null);
+  const questionRequest = useRef(null);
 
   const [phase, setPhase] = useState('setup');
   const [mode, setMode] = useState('technical');
   const [question, setQuestion] = useState('');
   const [autoTranscribe, setAutoTranscribe] = useState(true);
   const [cameraPending, setCameraPending] = useState(false);
+  const [questionPending, setQuestionPending] = useState(false);
   const [captureError, setCaptureError] = useState('');
   const [elapsed, setElapsed] = useState(0);
   const [clip, setClip] = useState(null);
@@ -91,6 +76,7 @@ export default function VideoAnalysis({ token, onSignOut }) {
   useEffect(() => () => {
     releaseMedia();
     feedbackRequest.current?.abort();
+    questionRequest.current?.abort();
   }, [releaseMedia]);
 
   useEffect(() => {
@@ -176,22 +162,15 @@ export default function VideoAnalysis({ token, onSignOut }) {
       setPhase('results');
     };
 
-    const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
-    if (autoTranscribe && SpeechRecognition) {
+    if (autoTranscribe) {
       try {
-        const speech = new SpeechRecognition();
-        speech.continuous = true;
-        speech.lang = 'en-US';
-        speech.onresult = event => {
-          if (attemptRef.current !== attempt) return;
-          const text = Array.from(event.results, result => result.isFinal ? result[0].transcript : '').join(' ').trim();
-          setRecognizedTranscript(text);
-        };
-        speech.onend = () => { attempt.speech = null; };
-        speech.start();
-        attempt.speech = speech;
+        attempt.speech = startSpeechCapture({
+          onTranscript: text => { if (attemptRef.current === attempt) setRecognizedTranscript(text); },
+          onEnd: () => { attempt.speech = null; },
+          onError: setCaptureError,
+        });
       } catch {
-        // Playback and manual transcription remain available.
+        setCaptureError('Automatic transcription is unavailable. You can enter a transcript after recording.');
       }
     }
 
@@ -222,6 +201,27 @@ export default function VideoAnalysis({ token, onSignOut }) {
     setPhase('setup');
   }
 
+  async function chooseQuestion() {
+    if (questionRequest.current) return;
+    const controller = new AbortController();
+    questionRequest.current = controller;
+    setQuestionPending(true);
+    setCaptureError('');
+    try {
+      const next = await requestPracticeQuestion(mode, question, controller.signal);
+      if (!controller.signal.aborted) setQuestion(next.prompt);
+    } catch (error) {
+      if (controller.signal.aborted) return;
+      if (error.status === 401) onSignOut();
+      else setCaptureError('Could not load a practice question. You can type one or try again.');
+    } finally {
+      if (!controller.signal.aborted) {
+        questionRequest.current = null;
+        setQuestionPending(false);
+      }
+    }
+  }
+
   async function reviewAnswer() {
     if (feedbackRequest.current || !transcript.trim() || transcript.length > transcriptLimit) return;
     const controller = new AbortController();
@@ -231,7 +231,6 @@ export default function VideoAnalysis({ token, onSignOut }) {
     setFeedbackError('');
     try {
       const data = await requestApi('/interviews/video-feedback', {
-        token,
         signal: controller.signal,
         body: { question, mode, transcript },
       });
@@ -274,23 +273,23 @@ export default function VideoAnalysis({ token, onSignOut }) {
                 <div className="video-question-tools">
                   <label className="video-field">
                     Practice mode
-                    <select value={mode} onChange={event => setMode(event.target.value)} disabled={cameraPending}>
+                    <select value={mode} onChange={event => setMode(event.target.value)} disabled={cameraPending || questionPending}>
                       {Object.entries(practiceModes).map(([key, { label }]) => <option key={key} value={key}>{label}</option>)}
                     </select>
                   </label>
-                  <button type="button" className="button button-secondary" disabled={cameraPending}
-                    onClick={() => setQuestion(randomPracticeQuestion(mode, question))}>Random question</button>
+                  <button type="button" className="button button-secondary" disabled={cameraPending || questionPending}
+                    onClick={chooseQuestion}>{questionPending ? 'Loading question…' : 'Random question'}</button>
                 </div>
                 <label className="video-field">
                   Interview question (optional)
                   <textarea value={question} onChange={event => setQuestion(event.target.value)}
-                    rows={3} maxLength={1000} disabled={cameraPending} placeholder="Type a question or choose one at random" />
+                    rows={3} maxLength={1000} disabled={cameraPending || questionPending} placeholder="Type a question or choose one at random" />
                 </label>
               </div>
               <div className="video-privacy">
                 <PrivacyNote />
                 <label className="video-checkbox">
-                  <input type="checkbox" checked={autoTranscribe} disabled={cameraPending}
+                  <input type="checkbox" checked={autoTranscribe} disabled={cameraPending || questionPending}
                     onChange={event => setAutoTranscribe(event.target.checked)} />
                   <PracticeIcon name="voice" />
                   Auto-transcribe speech
@@ -299,7 +298,7 @@ export default function VideoAnalysis({ token, onSignOut }) {
               </div>
             </div>
             <div className="video-actions">
-              <button type="button" className="button" onClick={startCamera} disabled={cameraPending}>
+              <button type="button" className="button" onClick={startCamera} disabled={cameraPending || questionPending}>
                 <PracticeIcon name="face" />
                 {cameraPending ? 'Opening camera…' : 'Open camera'}
               </button>
@@ -363,7 +362,7 @@ export default function VideoAnalysis({ token, onSignOut }) {
                 </label>
                 <div className="video-feedback">
                   <h3>Answer quality</h3>
-                  {feedback ? <AnswerFeedback feedback={feedback} /> : (
+                  {feedback ? <RubricFeedback feedback={feedback} /> : (
                     <>
                       <p className="video-note">Requesting feedback sends the question and transcript to the AI provider.</p>
                       {!transcript.trim() && <p className="video-note">Add a transcript to see speech metrics and request feedback.</p>}

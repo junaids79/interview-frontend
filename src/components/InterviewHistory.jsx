@@ -6,7 +6,7 @@ function CompletedDate({ date }) {
   return <time dateTime={date}>{new Date(date).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' })}</time>;
 }
 
-function HistoryList({ token, onSignOut, onOpen }) {
+function HistoryList({ onSignOut, onOpen }) {
   const [page, setPage] = useState({ items: [], nextCursor: null });
   const [cursor, setCursor] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -16,7 +16,7 @@ function HistoryList({ token, onSignOut, onOpen }) {
   useEffect(() => {
     const controller = new AbortController();
     const query = cursor ? `?${new URLSearchParams({ cursor })}` : '';
-    requestApi(`/interviews/history${query}`, { token, signal: controller.signal })
+    requestApi(`/interviews/history${query}`, { signal: controller.signal })
       .then(({ items, nextCursor }) => {
         if (controller.signal.aborted) return;
         setPage(previous => ({ items: cursor ? [...previous.items, ...items] : items, nextCursor }));
@@ -30,7 +30,7 @@ function HistoryList({ token, onSignOut, onOpen }) {
         if (!controller.signal.aborted) setLoading(false);
       });
     return () => controller.abort();
-  }, [cursor, retry, token, onSignOut]);
+  }, [cursor, retry, onSignOut]);
 
   return (
     <>
@@ -75,7 +75,7 @@ function HistoryList({ token, onSignOut, onOpen }) {
   );
 }
 
-function HistoryDetail({ interviewId, token, onSignOut, onBack }) {
+function HistoryDetail({ interviewId, onSignOut, onBack }) {
   const [session, setSession] = useState(null);
   const [provider, setProvider] = useState(null);
   const [error, setError] = useState(null);
@@ -83,7 +83,7 @@ function HistoryDetail({ interviewId, token, onSignOut, onBack }) {
 
   useEffect(() => {
     const controller = new AbortController();
-    requestApi(`/interviews/history/${encodeURIComponent(interviewId)}`, { token, signal: controller.signal })
+    requestApi(`/interviews/history/${encodeURIComponent(interviewId)}`, { signal: controller.signal })
       .then(({ session, feedbackProvider }) => {
         if (controller.signal.aborted) return;
         setSession(session);
@@ -95,7 +95,7 @@ function HistoryDetail({ interviewId, token, onSignOut, onBack }) {
         else setError({ missing: err.status === 404 });
       });
     return () => controller.abort();
-  }, [interviewId, retry, token, onSignOut]);
+  }, [interviewId, retry, onSignOut]);
 
   return (
     <>
@@ -114,16 +114,16 @@ function HistoryDetail({ interviewId, token, onSignOut, onBack }) {
         </div>
       )}
       {session && (
-        <CompletedInterview session={session} token={token} feedbackProvider={provider} onUpdate={setSession} onSignOut={onSignOut} />
+        <CompletedInterview session={session} feedbackProvider={provider} onUpdate={setSession} onSignOut={onSignOut} />
       )}
     </>
   );
 }
 
-export default function InterviewHistory({ interviewId, token, onSignOut, onOpen }) {
+export default function InterviewHistory({ interviewId, onSignOut, onOpen }) {
   return interviewId ? (
-    <HistoryDetail key={interviewId} interviewId={interviewId} token={token} onSignOut={onSignOut} onBack={() => onOpen()} />
+    <HistoryDetail key={interviewId} interviewId={interviewId} onSignOut={onSignOut} onBack={() => onOpen()} />
   ) : (
-    <HistoryList token={token} onSignOut={onSignOut} onOpen={onOpen} />
+    <HistoryList onSignOut={onSignOut} onOpen={onOpen} />
   );
 }
