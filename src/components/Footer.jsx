@@ -1,4 +1,5 @@
 import React from 'react';
+import { siteName } from '../brand';
 import { navigationLinks } from '../navigation';
 
 const groups = ['Workspace', 'Practice', 'Resources'];
@@ -16,9 +17,9 @@ export default function Footer({ currentPage, onNavigate }) {
         <div className="app-footer-brand">
           <div className="brand-lockup">
             <span className="brand-mark" aria-hidden="true">AI</span>
-            <span>AI Interview Pro</span>
+            <span>{siteName}</span>
           </div>
-          <p>© {new Date().getFullYear()} AI Interview Pro</p>
+          <p>© {new Date().getFullYear()} {siteName}</p>
         </div>
         <nav className="app-footer-links" aria-label="Footer navigation">
           {groups.map(group => (

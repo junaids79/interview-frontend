@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { requestApi } from './api';
+import { siteName } from './brand';
 import PracticeIcon from './components/PracticeIcon';
 import './auth.css';
 
@@ -9,11 +10,13 @@ export default function AuthPage({ onAuthSuccess }) {
   const [email, setEmail]       = useState('');
   const [password, setPassword] = useState('');
   const [showPass, setShowPass] = useState(false);
-  const [loading, setLoading]   = useState(false);
+  const [pending, setPending]   = useState(null);
+  const loading = pending !== null;
   const [error, setError]       = useState('');
 
   const handleSubmit = async (e) => {
     e.preventDefault();
+    if (loading) return;
     setError('');
 
     if (!email || !password || (mode === 'register' && !name)) {
@@ -25,7 +28,7 @@ export default function AuthPage({ onAuthSuccess }) {
       return;
     }
 
-    setLoading(true);
+    setPending(mode);
     try {
       const endpoint = mode === 'login' ? '/login' : '/register';
       const body     = mode === 'login'
@@ -50,9 +53,25 @@ export default function AuthPage({ onAuthSuccess }) {
     } catch (err) {
       setError(err.status ? err.message : 'Cannot reach the server. Please try again.');
     } finally {
-      setLoading(false);
+      setPending(null);
     }
   };
+
+  async function openDemo() {
+    if (loading) return;
+    setError('');
+    setPending('demo');
+    try {
+      const { user } = await requestApi('/auth/demo', { method: 'POST' });
+      if (!user?.isDemo) throw new Error();
+      window.history.replaceState(null, '', '#interview-progress');
+      onAuthSuccess(user);
+    } catch (err) {
+      setError(err.status ? err.message : 'Could not open the demo. Please try again.');
+    } finally {
+      setPending(null);
+    }
+  }
 
   const selectMode = nextMode => {
     setMode(nextMode);
@@ -66,7 +85,7 @@ export default function AuthPage({ onAuthSuccess }) {
         <div className="page-width">
           <div className="brand-lockup">
             <span className="brand-mark" aria-hidden="true">AI</span>
-            <span>AI Interview Pro</span>
+            <span>{siteName}</span>
           </div>
         </div>
       </header>
@@ -111,11 +130,20 @@ export default function AuthPage({ onAuthSuccess }) {
             </div>
             {error && <p className="auth-error" role="alert">{error}</p>}
             <button type="submit" className="button" disabled={loading}>
-              {loading
+              {pending === mode
                 ? mode === 'login' ? 'Signing in…' : 'Creating account…'
                 : mode === 'login' ? 'Sign in' : 'Create account'}
             </button>
           </form>
+          {mode === 'login' && (
+            <div className="auth-demo">
+              <button type="button" className="button button-secondary" onClick={openDemo} disabled={loading}
+                aria-describedby="demo-description">
+                {pending === 'demo' ? 'Opening demo…' : 'Explore demo'}
+              </button>
+              <p id="demo-description">Try a 30-minute session without signing up.</p>
+            </div>
+          )}
           <div className="auth-switch">
             <span>{mode === 'login' ? 'New here?' : 'Already have an account?'}</span>
             <button type="button" className="text-button" disabled={loading} onClick={() => selectMode(mode === 'login' ? 'register' : 'login')}>

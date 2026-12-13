@@ -12,6 +12,9 @@ export async function requestApi(path, { body, signal, timeout = 45_000, method 
     const error = new Error(data?.message || 'The server did not return a valid response.');
     error.status = response.status;
     error.data = data;
+    if (error.status === 500 && /^[a-f0-9-]{36}$/i.test(data?.requestId)) {
+      error.message += ' Request ID ' + data.requestId;
+    }
     throw error;
   }
   return data;

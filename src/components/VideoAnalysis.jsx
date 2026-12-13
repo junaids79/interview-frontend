@@ -31,7 +31,7 @@ function PrivacyNote() {
   return <p className="video-note"><strong>Video stays in your browser.</strong></p>;
 }
 
-export default function VideoAnalysis({ onSignOut }) {
+export default function VideoAnalysis({ onSignOut, isDemo }) {
   const cameraRequest = useRef(null);
   const streamRef = useRef(null);
   const videoRef = useRef(null);
@@ -362,7 +362,8 @@ export default function VideoAnalysis({ onSignOut }) {
                 </label>
                 <div className="video-feedback">
                   <h3>Answer quality</h3>
-                  {feedback ? <RubricFeedback feedback={feedback} /> : (
+                  {isDemo ? <p className="video-note">Edit your transcript to see pace and filler counts. Live feedback requires a personal account.</p>
+                    : feedback ? <RubricFeedback feedback={feedback} /> : (
                     <>
                       <p className="video-note">Requesting feedback sends the question and transcript to the AI provider.</p>
                       {!transcript.trim() && <p className="video-note">Add a transcript to see speech metrics and request feedback.</p>}

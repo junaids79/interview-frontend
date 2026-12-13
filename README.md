@@ -1,8 +1,21 @@
-# AI Interview Pro
+# AI Interview Analyzer
 
-AI Interview Pro is a full-stack practice app for junior developers. Practice aloud, record a video locally, or complete a written mock interview. Review rubric evidence, saved reports, and progress across attempts.
+Practice a technical interview, revise an answer and see what changed. A React client and an Express API save drafts, manage private reports and compare attempts. AI feedback cites the candidate's own words.
 
-[Watch the original walkthrough](docs/demo-walkthrough.mp4) · [Run locally](#run-locally) · [Feedback evaluation](docs/feedback-evaluation.md) · [Backend repository](https://github.com/junaids79/interview-backend)
+[Live app](https://interview-frontend-wine.vercel.app/) · [API repository](https://github.com/junaids79/interview-backend) · [Original walkthrough](docs/demo-walkthrough.mp4) · [Feedback evaluation](docs/feedback-evaluation.md)
+
+![Interview practice overview with voice, camera and written sessions](public/social-preview.png)
+
+## Try the demo
+
+Select **Explore demo** on the sign-in page. Each visitor gets a separate 30-minute session without sharing a password or creating an account.
+
+1. From **Progress**, open a completed interview to compare an original answer and a retry. Expand **Rubric evidence** to see how the sample scores relate to each answer.
+2. Choose **Practice Reports**, open a voice report and download the sample PDF.
+3. Start a **Mock Interview**, type an answer, wait for **Draft saved** and refresh. Finish the interview and save a retry.
+4. Try **Voice Practice** or **Camera Practice**. Camera playback stays in the browser. Browser speech recognition may use an online service.
+
+Demo scores are worked examples. Live AI review requires a personal account and a configured provider. Choose **Exit demo** to sign out. A new visit starts with fresh examples.
 
 ## Architecture
 
@@ -18,32 +31,40 @@ flowchart LR
     API <-->|Question, rubric and answer text| AI
 ```
 
-Voice Practice loads a question from the API and lets the user record or type a transcript. Express requests rubric feedback and saves the validated report with a score scaled to 10. Camera Practice keeps recordings in the browser and sends only text when the user requests feedback. Written mock interviews use autosave, revision checks, and original-versus-retry comparisons. Existing voice reports are identified as legacy scores.
+| Engineering decision | What to inspect |
+| --- | --- |
+| Recover drafts after a refresh and reject stale writes | [Browser draft cache](src/interviewDrafts.js) and [server revision checks](https://github.com/junaids79/interview-backend/blob/main/routes/interviews.js) |
+| Keep private reports scoped to the signed-in user and page through older results | [Reports view](src/components/MyReports.jsx) and [API queries](https://github.com/junaids79/interview-backend/blob/main/routes/reports.js) |
+| Record video locally and send only the question, practice mode and transcript for feedback | [Camera Practice](src/components/VideoAnalysis.jsx) and [browser tests](e2e/practice.spec.js) |
+| Reject unsupported quotes and out-of-range scores before saving feedback | [Feedback validator](https://github.com/junaids79/interview-backend/blob/main/services/interviewFeedback.js) |
 
-## What to try
-
-1. Create an account and open **Voice Practice**. Choose a question, record or type an answer, then analyze it. Open the saved report in **My Reports**.
-2. Start a **Mock Interview** with at least two questions. Answer the first, save a draft for the second, and refresh. Complete the interview and compare feedback on an original answer and a retry.
-3. Record and replay a short clip in **Camera Practice**. Edit the transcript and request feedback. The clip stays in the browser.
-4. Open **My Reports → Progress** and **Interview History** to see saved results by topic and attempt.
+**Limits.** Camera Practice estimates pace and counts filler words from the transcript. It does not score posture or eye contact. AI review requires a configured provider and can fail. The [six-answer evaluation](docs/feedback-evaluation.md) includes a rejected result and explains how the validator changed.
 
 ## Run locally
 
 Use Node.js 24 and MongoDB. Use matching frontend and backend checkouts.
 
-1. In the backend repository, set `MONGO_URI`, `JWT_SECRET` and `GROQ_API_KEY` in an ignored `.env` file. Use a random JWT secret of at least 32 bytes. The Groq key is optional for browsing and written practice without feedback.
-2. Run `npm ci` and `npm run dev` in the backend repository. The API defaults to port 5000.
-3. Run `npm ci` and `npm run dev` in the frontend repository. Vite forwards `/api` to the backend on port 5000. If the backend runs at another address, set `API_PROXY_TARGET` before starting Vite.
+1. Follow the [API setup](https://github.com/junaids79/interview-backend#readme). The API listens on port 5000 by default. Provider keys belong on the server. The written interview and camera replay work without one.
+2. In this repository, run `npm ci` and `npm run dev`. Vite forwards `/api` to the API. If it runs elsewhere, set `API_PROXY_TARGET` before starting Vite.
 
 [Open Mock Interview locally](http://localhost:5173/#interview)
 
 ## Verification
 
-Frontend CI runs `npm ci`, `npm audit --omit=dev`, `npm run lint`, `npm test`, and `npm run build`. The frontend tests cover browser draft recovery, autosave, and speech restart. The backend CI starts MongoDB and runs authentication, quota, report, pagination, and interview integration tests with mocked AI responses.
+After installing dependencies, run the same application checks as [frontend CI](.github/workflows/ci.yml).
+
+```sh
+npm run lint
+npm test
+npm run build
+npx playwright install chromium
+npm run test:e2e
+```
+
+Vitest covers draft recovery, autosave and speech restart. Playwright serves the built app with the headers from [vercel.json](vercel.json). It uses simulated camera and microphone input and mocked API responses to test replay, transcript submission, PDF downloads, error references and the preview image. These checks need no API keys or MongoDB. Set `PLAYWRIGHT_CHANNEL=chrome` to use an installed Chrome instead of downloading Chromium.
 
 ## Deploy the demo
 
-1. Deploy the backend to Render using Node.js 24, `npm ci` to build, and `npm start` to start. Configure `MONGO_URI`, `JWT_SECRET`, and a provider key. Set the health check path to `/api/health`. [Render Express deployment](https://render.com/docs/deploy-node-express-app)
-2. Point the `/api` rewrite in `vercel.json` at the Render service. Deploy the frontend to Vercel using `npm run build` and output directory `dist`. Browser requests use the same-origin rewrite so the session cookie works. [Vite on Vercel](https://vercel.com/docs/frameworks/frontend/vite)
-3. Set the backend `FRONTEND_ORIGINS` to the frontend origins if they differ from the default production URL. Deploy both repositories together. Existing sessions from the token-based release require signing in again.
-4. Verify the health check, sign in, complete a voice report, and open it from **My Reports**.
+1. Deploy the API using the [Render Blueprint](https://github.com/junaids79/interview-backend/blob/main/render.yaml). Point the `/api` rewrite in `vercel.json` at your API and set its `FRONTEND_ORIGINS` to the exact frontend origin.
+2. Deploy the client to Vercel using `npm run build` and output directory `dist`. For another domain, also update the absolute social URLs in `index.html`. The [security headers](https://vercel.com/docs/cdn-security/security-headers) restrict API calls to the same origin and allow local video playback through blob URLs.
+3. Check `/api/health` through the frontend, sign in and reopen a saved report. Verify the camera and PDF flow on the deployed domain.

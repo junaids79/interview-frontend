@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { siteName } from '../brand';
 import { mainLinks, recordingLinks } from '../navigation';
 import PracticeIcon from './PracticeIcon';
 import ProfileMenu from './ProfileMenu';
@@ -15,9 +16,9 @@ export default function AppNavigation({ currentPage, user, onNavigate, onSignOut
   return (
     <header className="app-header">
       <nav className="app-nav page-width" aria-label="Main navigation">
-        <button type="button" className="app-brand brand-lockup" aria-label="AI Interview Pro home" onClick={() => navigate('home')}>
+        <button type="button" className="app-brand brand-lockup" aria-label={`${siteName} home`} onClick={() => navigate('home')}>
           <span className="brand-mark" aria-hidden="true">AI</span>
-          <span>AI Interview Pro</span>
+          <span>{siteName}</span>
         </button>
         <div id="app-nav-links" className={`app-nav-links${menuOpen ? ' is-open' : ''}`}>
           <div className="app-practice-nav" role="group" aria-label="Practice modes">

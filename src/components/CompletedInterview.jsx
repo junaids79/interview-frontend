@@ -16,7 +16,7 @@ export default function CompletedInterview({ session, feedbackProvider, onUpdate
       {feedbackProvider ? (
         <p>Requesting AI feedback sends the question and selected answer to {feedbackProvider === 'groq' ? 'Groq' : 'Anthropic'}.</p>
       ) : (
-        <p>AI feedback needs a provider key on the backend. You can still save and compare your answers.</p>
+        <p>Live AI feedback is off. You can still save and compare your answers.</p>
       )}
       <ol className="interview-answers">
         {session.questions.map(question => (

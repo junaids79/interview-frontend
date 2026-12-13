@@ -28,6 +28,8 @@
 .auth-card > p { color: var(--muted); margin: 0 0 1.4rem; }
 .auth-form, .auth-field { display: grid; gap: .35rem; }
 .auth-form { gap: 1rem; }
+.auth-demo { display: grid; gap: .45rem; margin-top: .65rem; }
+.auth-demo p { margin: 0; color: var(--muted); font-size: .85rem; text-align: center; }
 .auth-field label { font-size: .875rem; font-weight: 680; }
 .auth-field input {
   display: block; width: 100%; min-height: 2.85rem; border: 1px solid var(--line-strong);

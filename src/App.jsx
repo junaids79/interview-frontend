@@ -29,11 +29,22 @@ export default function App() {
     setUser(null);
   }, []);
 
+  useEffect(() => {
+    if (!user?.isDemo) return;
+    const remaining = Date.parse(user.demoExpiresAt) - Date.now();
+    const timer = setTimeout(() => {
+      window.history.replaceState(null, '', '#home');
+      clearSession();
+    }, Math.max(0, remaining));
+    return () => clearTimeout(timer);
+  }, [user, clearSession]);
+
   async function signOut() {
     setLogoutPending(true);
     setLogoutError('');
     try {
       await requestApi('/auth/logout', { method: 'POST', timeout: 15_000 });
+      if (user.isDemo) window.history.replaceState(null, '', '#home');
       clearSession();
     } catch {
       setLogoutError('Could not sign out. Check your connection and try again.');
@@ -125,9 +136,21 @@ function InterviewApp({ user, onSignOut, onSessionExpired, logoutPending, logout
   const renderPage = content => (
     <div className="app-shell">
       <AppNavigation currentPage={currentPage} user={user} onNavigate={setCurrentPage} onSignOut={onSignOut} logoutPending={logoutPending} />
+      {user.isDemo && (
+        <aside className="demo-banner" aria-label="Demo session">
+          <div className="page-width">
+            <p><strong>Demo account</strong> · Sample scores only. Live AI is off. Session ends at{' '}
+              <time dateTime={user.demoExpiresAt}>{new Date(user.demoExpiresAt).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}</time>.
+            </p>
+            <button type="button" className="text-button" onClick={onSignOut} disabled={logoutPending}>
+              {logoutPending ? 'Exiting…' : 'Exit demo'}
+            </button>
+          </div>
+        </aside>
+      )}
       {logoutError && <p className="page-width" role="alert">{logoutError}</p>}
       <Suspense fallback={<main className="restore-session"><p role="status">Loading page…</p></main>}>
-        {location.voiceVisited && <VoicePractice active={currentPage === 'voice-practice'} onSignOut={onSessionExpired}
+        {location.voiceVisited && <VoicePractice isDemo={user.isDemo} active={currentPage === 'voice-practice'} onSignOut={onSessionExpired}
           onNavigate={setCurrentPage} onReportSaved={setLatestReportId} />}
         {content}
       </Suspense>
@@ -136,17 +159,17 @@ function InterviewApp({ user, onSignOut, onSessionExpired, logoutPending, logout
   );
 
   if (currentPage === 'interview') {
-    return renderPage(<MockInterview onSignOut={onSessionExpired} />);
+    return renderPage(<MockInterview isDemo={user.isDemo} onSignOut={onSessionExpired} />);
   }
 
   if (currentPage === 'reports') {
-    return renderPage(<MyReports onSignOut={onSessionExpired} latestReportId={latestReportId} hash={location.hash} onNavigate={navigateHash} />);
+    return renderPage(<MyReports isDemo={user.isDemo} onSignOut={onSessionExpired} latestReportId={latestReportId} hash={location.hash} onNavigate={navigateHash} />);
   }
 
   if (currentPage === 'voice-practice') return renderPage(null);
 
   if (currentPage === 'camera-practice') {
-    return renderPage(<VideoAnalysis onSignOut={onSessionExpired} />);
+    return renderPage(<VideoAnalysis isDemo={user.isDemo} onSignOut={onSessionExpired} />);
   }
 
   if (currentPage === 'practice-set') {

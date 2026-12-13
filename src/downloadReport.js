@@ -1,6 +1,9 @@
+import { siteName } from './brand';
+
 export async function downloadReport(report) {
   const { jsPDF } = await import('jspdf');
   const doc = new jsPDF();
+  doc.setProperties({ creator: siteName });
   const pageBottom = doc.internal.pageSize.getHeight() - 20;
   const textWidth = doc.internal.pageSize.getWidth() - 40;
   let y = 20;
@@ -19,6 +22,7 @@ export async function downloadReport(report) {
   }
 
   addText('Interview Practice Report', 20);
+  if (report.rubricFeedback?.provider === 'demo') addText('Demo report with sample answers and scores.');
   addText(`Session: ${report.sessionMode.replaceAll('-', ' ')}`);
   if (report.scores?.overall != null) addText(`Overall score: ${report.scores.overall}/10`);
   addText(`Question: ${report.question}`);
