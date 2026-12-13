@@ -22,6 +22,107 @@ test.afterEach(async ({ page }) => {
   expect(await page.evaluate(() => window.policyViolations)).toEqual([]);
 });
 
+test('public navigation and demo controls fit on desktop, tablet and mobile', async ({ page }, testInfo) => {
+  await page.route('**/api/auth/me', route => route.fulfill({ status: 401, json: {} }));
+  await page.goto('/');
+  await page.getByRole('heading', { level: 1 }).waitFor();
+  await page.evaluate(() => document.fonts.ready);
+  for (const width of [1440, 1024, 780, 390, 320]) {
+    await page.setViewportSize({ width, height: 900 });
+    await expect(page.getByRole('button', { name: 'Sign in', exact: true })).toBeInViewport();
+    await expect(page.getByRole('button', { name: 'Explore demo' })).toBeInViewport();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
+    await page.screenshot({ path: testInfo.outputPath('public-' + width + '.png'), fullPage: width === 1440 });
+  }
+});
+
+test('the sample works before the session check finishes and demo entry wins a slow response', async ({ page }) => {
+  let finish;
+  const waiting = new Promise(resolve => { finish = resolve; });
+  await page.route('**/api/auth/me', async route => {
+    await waiting;
+    await route.fulfill({ status: 401, json: {} });
+  });
+  await page.route('**/api/auth/demo', route => route.fulfill({
+    status: 201, json: { user: { isDemo: true, name: 'Demo', demoExpiresAt: new Date(Date.now() + 1800000) } },
+  }));
+  const check = page.waitForRequest('**/api/auth/me');
+  await page.goto('/');
+  await check;
+  try {
+    await expect(page.getByRole('heading', { name: 'Practice for your next interview.' })).toBeVisible();
+    await page.getByRole('link', { name: 'View sample' }).click();
+    await expect(page.getByText('5/12 points')).toBeVisible();
+    await page.getByRole('button', { name: 'Retry', exact: true }).click();
+    await expect(page.getByText('11/12 points')).toBeVisible();
+    await page.getByRole('button', { name: 'Try camera practice in demo' }).click();
+    await expect(page.getByRole('heading', { name: 'Camera Practice' })).toBeVisible();
+  } finally {
+    finish();
+  }
+  await expect(page.getByRole('button', { name: 'Open camera' })).toBeEnabled();
+  await expect(page.getByLabel('Demo session')).toBeVisible();
+});
+
+test('a demo click during an existing session restores the personal account', async ({ page }) => {
+  let alreadySignedIn = false;
+  let finish;
+  const waiting = new Promise(resolve => { finish = resolve; });
+  await page.route('**/api/auth/me', async route => {
+    if (!alreadySignedIn) await waiting;
+    await route.fulfill({ json: { user: { name: 'Candidate' } } });
+  });
+  await page.route('**/api/auth/demo', route => {
+    alreadySignedIn = true;
+    return route.fulfill({ status: 409, json: { message: 'You are already signed in.' } });
+  });
+  const checking = page.waitForRequest('**/api/auth/me');
+  await page.goto('/');
+  await checking;
+  try {
+    await page.getByRole('button', { name: 'Explore demo' }).click();
+    await expect(page.getByRole('button', { name: 'Profile menu for Candidate' })).toBeVisible();
+    await expect(page.getByLabel('Demo session')).toHaveCount(0);
+  } finally {
+    finish();
+  }
+});
+
+test('an unavailable API leaves the public page usable and a retry restores the session', async ({ page }) => {
+  let down = true;
+  await page.route('**/api/auth/me', route => route.fulfill(down
+    ? { status: 503, json: {} } : { json: { user: { name: 'Candidate' } } }));
+  await page.goto('/');
+  await expect(page.getByRole('alert')).toContainText('Couldn’t check your session');
+  await expect(page.getByRole('button', { name: 'Explore demo' })).toBeEnabled();
+  await page.getByText('Where do my recordings go?').click();
+  await expect(page.getByText(/Camera video stays/)).toBeVisible();
+  down = false;
+  await page.getByRole('button', { name: 'Try again' }).click();
+  await expect(page.getByRole('heading', { name: 'Interview practice' })).toBeVisible();
+});
+
+test('mobile visitors can open, dismiss, and switch account forms without leaving the page', async ({ page }) => {
+  await page.route('**/api/auth/me', route => route.fulfill({ status: 401, json: {} }));
+  await page.route('**/api/auth/register', route => route.fulfill({ status: 201, json: { user: { name: 'Candidate' } } }));
+  await page.setViewportSize({ width: 375, height: 812 });
+  await page.goto('/');
+  await expect(page.getByRole('button', { name: 'Explore demo' })).toBeInViewport();
+  const signIn = page.getByRole('button', { name: 'Sign in', exact: true });
+  await signIn.click();
+  const dialog = page.getByRole('dialog');
+  await expect(dialog).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(dialog).toBeHidden();
+  await signIn.click();
+  await dialog.getByRole('button', { name: 'Create an account' }).click();
+  await dialog.getByLabel('Full name').fill('Candidate');
+  await dialog.getByLabel('Email address').fill('candidate@example.test');
+  await dialog.getByLabel('Password', { exact: true }).fill('test-only');
+  await dialog.getByRole('button', { name: 'Create account' }).click();
+  await expect(page.getByRole('heading', { name: 'Interview practice' })).toBeVisible();
+});
+
 test('a recruiter can explore progress without credentials, refresh and exit', async ({ page }) => {
   const user = { name: 'Demo', isDemo: true, demoExpiresAt: new Date(Date.now() + 30 * 60_000).toISOString() };
   let signedIn = false;
@@ -113,8 +214,9 @@ test('a sign-in failure shows the API request ID for support', async ({ page }) 
     status: 500, json: { message: 'Please try again.', requestId },
   }));
   await page.goto('/');
+  await page.getByRole('button', { name: 'Sign in', exact: true }).click();
   await page.getByLabel('Email address').fill('candidate@example.test');
   await page.getByLabel('Password', { exact: true }).fill('test-only');
-  await page.getByRole('button', { name: 'Sign in' }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Sign in' }).click();
   await expect(page.getByRole('alert')).toContainText(requestId);
 });

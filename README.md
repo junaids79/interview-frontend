@@ -8,14 +8,14 @@ Practice a technical interview, revise an answer and see what changed. A React c
 
 ## Try the demo
 
-Select **Explore demo** on the sign-in page. Each visitor gets a separate 30-minute session without sharing a password or creating an account.
+Select **Explore demo** on the [landing page](https://interview-frontend-wine.vercel.app/). Each visitor gets a separate 30-minute session without sharing a password or creating an account. The page checks for an existing session in the background. Use **View sample** to compare two React answers even when the API is unavailable.
 
 1. From **Progress**, open a completed interview to compare an original answer and a retry. Expand **Rubric evidence** to see how the sample scores relate to each answer.
 2. Choose **Practice Reports**, open a voice report and download the sample PDF.
 3. Start a **Mock Interview**, type an answer, wait for **Draft saved** and refresh. Finish the interview and save a retry.
 4. Try **Voice Practice** or **Camera Practice**. Camera playback stays in the browser. Browser speech recognition may use an online service.
 
-Demo scores are worked examples. Live AI review requires a personal account and a configured provider. Choose **Exit demo** to sign out. A new visit starts with fresh examples.
+Demo scores are worked examples. Live AI review requires a personal account and a configured provider. Choose **Exit demo** to sign out. A new visit starts with fresh examples. The landing page uses a generated practice photo and a locally hosted [Inter font](public/inter-license.txt).
 
 ## Architecture
 

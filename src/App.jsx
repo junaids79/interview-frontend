@@ -17,16 +17,15 @@ const VoicePractice = lazy(() => import('./components/VoicePractice'));
 
 export default function App() {
   const [user, setUser] = useState(null);
-  const [isRestoring, setIsRestoring] = useState(true);
-  const [slowRestore, setSlowRestore] = useState(false);
-  const [restoreError, setRestoreError] = useState(false);
-  const [restoreAttempt, setRestoreAttempt] = useState(0);
+  const [restoreOnLoad, setRestoreOnLoad] = useState(true);
   const [logoutPending, setLogoutPending] = useState(false);
   const [logoutError, setLogoutError] = useState('');
 
   const clearSession = useCallback(() => {
     clearDraftCache();
+    setRestoreOnLoad(false);
     setUser(null);
+    window.scrollTo(0, 0);
   }, []);
 
   useEffect(() => {
@@ -53,49 +52,7 @@ export default function App() {
     }
   }
 
-  useEffect(() => {
-    const controller = new AbortController();
-    try {
-      localStorage.removeItem('token');
-      localStorage.removeItem('user');
-    } catch {
-      // Authentication works when browser storage is disabled.
-    }
-    const notice = setTimeout(() => setSlowRestore(true), 3500);
-    async function restoreSession() {
-      try {
-        const data = await requestApi('/auth/me', { signal: controller.signal, timeout: 25_000 });
-        if (!controller.signal.aborted) setUser(data.user);
-      } catch (error) {
-        if (controller.signal.aborted) return;
-        if (error.status === 401) clearSession();
-        else setRestoreError(true);
-      } finally {
-        clearTimeout(notice);
-        if (!controller.signal.aborted) setIsRestoring(false);
-      }
-    }
-    restoreSession();
-    return () => { controller.abort(); clearTimeout(notice); };
-  }, [restoreAttempt, clearSession]);
-
-  if (isRestoring) return (
-    <main className="restore-session">
-      <p role="status">{slowRestore ? 'The server may be waking up. Checking your session…' : 'Checking your session…'}</p>
-    </main>
-  );
-  if (restoreError) return (
-    <main className="restore-session">
-      <p role="alert">Could not reach the server to check your session. If it is waking up, try again shortly.</p>
-      <button type="button" className="button" onClick={() => {
-        setRestoreError(false);
-        setSlowRestore(false);
-        setIsRestoring(true);
-        setRestoreAttempt(count => count + 1);
-      }}>Try again</button>
-    </main>
-  );
-  if (!user) return <AuthPage onAuthSuccess={setUser} />;
+  if (!user) return <AuthPage restoreOnLoad={restoreOnLoad} onAuthSuccess={setUser} />;
 
   return <InterviewApp user={user} onSignOut={signOut} onSessionExpired={clearSession}
     logoutPending={logoutPending} logoutError={logoutError} />;
