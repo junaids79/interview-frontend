@@ -6,7 +6,7 @@ import InterviewSetup from './InterviewSetup';
 import PracticeIcon from './PracticeIcon';
 import './MockInterview.css';
 
-export default function MockInterview({ onSignOut, isDemo }) {
+export default function MockInterview({ onSignOut }) {
   const [session, setSession] = useState(null);
   const [feedbackProvider, setFeedbackProvider] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -23,9 +23,7 @@ export default function MockInterview({ onSignOut, isDemo }) {
     requestApi('/interviews', { signal: controller.signal })
       .then(({ active, latestCompleted, feedbackProvider }) => {
         if (controller.signal.aborted) return;
-        // Seeded comparisons are already accessible from the demo progress page.
-        const sample = isDemo && latestCompleted?.questions[0]?.feedback?.provider === 'demo';
-        setSession(active ?? (sample ? null : latestCompleted));
+        setSession(active ?? latestCompleted);
         setFeedbackProvider(feedbackProvider);
       })
       .catch(err => {
@@ -42,7 +40,7 @@ export default function MockInterview({ onSignOut, isDemo }) {
         if (!controller.signal.aborted) setLoading(false);
       });
     return () => controller.abort();
-  }, [onSignOut, reload, isDemo]);
+  }, [onSignOut, reload]);
 
   const startInterview = async settings => {
     const signal = request.current.signal;

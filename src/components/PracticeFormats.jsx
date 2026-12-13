@@ -19,20 +19,20 @@ const formats = [
   },
 ];
 
-export default function PracticeFormats({ onNavigate }) {
+export default function PracticeFormats({ onNavigate, disabled = false }) {
   return (
-    <div className="practice-formats">
+    <div className="mode-list">
       {formats.map(({ page, icon, title, description, action }) => (
-        <section className="panel practice-format-card" key={page}>
+        <article key={page}>
           <div className="practice-title">
             <PracticeIcon name={icon} tile />
-            <h2>{title}</h2>
+            <h3>{title}</h3>
           </div>
           <p>{description}</p>
-          <button type="button" className="button button-secondary" onClick={() => onNavigate(page)}>
+          <button type="button" className="button button-secondary" disabled={disabled} onClick={() => onNavigate(page)}>
             {action} <span aria-hidden="true">→</span>
           </button>
-        </section>
+        </article>
       ))}
     </div>
   );

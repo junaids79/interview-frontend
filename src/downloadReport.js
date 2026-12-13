@@ -22,7 +22,6 @@ export async function downloadReport(report) {
   }
 
   addText('Interview Practice Report', 20);
-  if (report.rubricFeedback?.provider === 'demo') addText('Demo report with sample answers and scores.');
   addText(`Session: ${report.sessionMode.replaceAll('-', ' ')}`);
   if (report.scores?.overall != null) addText(`Overall score: ${report.scores.overall}/10`);
   addText(`Question: ${report.question}`);

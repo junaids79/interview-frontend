@@ -1,12 +1,14 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { requestApi } from './api';
 import { clearDraftCache } from './interviewDrafts';
+import { pageFromHash } from './navigation';
 import LandingPage from './components/LandingPage';
 import './auth.css';
 
 export default function AuthPage({ restoreOnLoad, onAuthSuccess }) {
   const active = useRef(null);
   const [mode, setMode] = useState(null);
+  const [destination, setDestination] = useState(null);
   const [pending, setPending] = useState(null);
   const [notice, setNotice] = useState(null);
 
@@ -18,8 +20,7 @@ export default function AuthPage({ restoreOnLoad, onAuthSuccess }) {
     active.current = controller;
     const { signal } = controller;
     const checking = action === 'me';
-    const demo = action === 'demo';
-    const target = page || action;
+    const target = action;
     const slow = setTimeout(() => {
       if (!signal.aborted) setNotice({ target, message: checking
         ? 'Checking your session. You can explore this page while the server starts.'
@@ -27,24 +28,22 @@ export default function AuthPage({ restoreOnLoad, onAuthSuccess }) {
     }, 4000);
 
     try {
-      let data;
-      try {
-        data = await requestApi('/auth/' + action, {
-          signal, body, method: checking ? 'GET' : 'POST', timeout: checking ? 25_000 : 45_000,
-        });
-        if (demo && !data.user?.isDemo) throw new Error();
-      } catch (error) {
-        // A visitor may click Demo while an existing cookie is still being checked.
-        if (!demo || error.status !== 409 || signal.aborted) throw error;
-        data = await requestApi('/auth/me', { signal, timeout: 25_000 });
-      }
+      const data = await requestApi('/auth/' + action, {
+        signal, body, method: checking ? 'GET' : 'POST', timeout: checking ? 25_000 : 45_000,
+      });
       if (signal.aborted) return;
       if (!data.user) throw new Error();
-      if (demo && data.user.isDemo) window.history.replaceState(null, '', '#' + page);
-      else if (['#practice-modes', '#sample', '#faq', '#top'].includes(window.location.hash)) {
-        window.history.replaceState(null, '', '#home');
+      // A previous API release could still return a temporary user during rollout.
+      if (data.user.isDemo) {
+        clearDraftCache();
+        setNotice(null);
+        return;
       }
-      window.scrollTo(0, 0);
+      if (!checking) {
+        if (page) window.history.pushState(null, '', '#' + page);
+        else if (pageFromHash(window.location.hash) === 'home') window.history.replaceState(null, '', '#home');
+        window.scrollTo(0, 0);
+      }
       onAuthSuccess(data.user);
     } catch (error) {
       if (signal.aborted) return;
@@ -82,24 +81,25 @@ export default function AuthPage({ restoreOnLoad, onAuthSuccess }) {
       setNotice({ target: 'me', message: 'Checking your session…' });
     } else {
       setNotice(null);
-      setPending(options?.page || action);
+      setPending(action);
     }
     authenticate(action, options);
   }
 
-  function showAccount(next) {
+  function showAccount(next, page = null) {
     if (pending) return;
     setNotice(null);
+    if (!mode || !next) setDestination(page);
     setMode(next);
   }
 
   return (
     <>
-      <LandingPage onAccount={showAccount} onDemo={page => start('demo', { page })}
+      <LandingPage onAccount={showAccount} onNavigate={page => showAccount('login', page)}
         notice={mode ? null : notice} pending={pending} onRetry={() => start('me')} />
       {mode && (
         <AccountDialog mode={mode} onMode={showAccount} busy={Boolean(pending)}
-          notice={notice?.target === mode ? notice : null} onSubmit={body => start(mode, { body })} />
+          notice={notice?.target === mode ? notice : null} onSubmit={body => start(mode, { body, page: destination })} />
       )}
     </>
   );

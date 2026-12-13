@@ -15,10 +15,11 @@ export default function Footer({ currentPage, onNavigate }) {
     <footer className="app-footer">
       <div className="app-footer-inner page-width">
         <div className="app-footer-brand">
-          <div className="brand-lockup">
+          <a className="brand-lockup" href="#home" aria-label={`${siteName} home`}
+            onClick={event => navigate(event, 'home')}>
             <span className="brand-mark" aria-hidden="true">AI</span>
             <span>{siteName}</span>
-          </div>
+          </a>
           <p>© {new Date().getFullYear()} {siteName}</p>
         </div>
         <nav className="app-footer-links" aria-label="Footer navigation">

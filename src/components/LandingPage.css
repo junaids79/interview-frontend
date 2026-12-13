@@ -23,11 +23,15 @@
 .public-site h2 { font-size: clamp(1.75rem, 3vw, 2.45rem); letter-spacing: -.045em; font-weight: 700; }
 .public-site a { text-decoration: none; }
 .public-site :is(section, details) { scroll-margin-top: 1rem; }
+.app-shell > .public-site { flex: 1; }
+.app-shell .public-site :is(section, details) { scroll-margin-top: 5rem; }
+.app-shell .public-hero .public-width { padding-block: 3.5rem 4.5rem; }
+.app-shell .practice-options { padding-top: 2.75rem; }
 .public-site button { cursor: pointer; }
 .public-site button:disabled { opacity: .65; cursor: wait; }
 .public-site .button { font-weight: 600; border-radius: .6rem; }
 .public-site nav, .public-header .public-width, .public-footer .public-width, .account-links,
-.public-brand, .hero-actions, .demo-details, .pace-example { display: flex; align-items: center; }
+.public-brand, .hero-actions, .pace-example { display: flex; align-items: center; }
 .public-header { border-bottom: 1px solid #e7ebf2; }
 .public-header .public-width, .public-footer .public-width {
   min-height: 5rem;
@@ -35,7 +39,7 @@
   gap: 1rem;
 }
 .public-brand { gap: .65rem; color: var(--ink); font-weight: 740; letter-spacing: -.045em; font-size: 1.22rem; }
-.public-brand span, .mode-symbol, .pace-icon { display: grid; place-items: center; flex: none; }
+.public-brand span, .pace-icon { display: grid; place-items: center; flex: none; }
 .public-brand span { background: var(--brand); color: white; width: 2.3rem; aspect-ratio: 1; border-radius: .7rem .7rem .7rem .16rem; }
 .public-brand svg { width: 1.55rem; height: 1.55rem; stroke-width: 2.2; }
 .public-site nav { gap: clamp(1rem, 2.65vw, 2.35rem); }
@@ -43,6 +47,7 @@
 .public-site nav a:hover, .sign-in:hover { color: var(--brand); }
 .account-links { gap: 1.5rem; }
 .sign-in { background: transparent; border: 0; color: var(--ink); font-weight: 620; padding: .7rem 0; }
+.account-links .sign-in { white-space: nowrap; }
 .public-header .button { min-height: 2.65rem; padding-inline: 1.2rem; font-size: .9rem; }
 .public-hero {
   overflow: clip;
@@ -75,9 +80,9 @@
 .hero-actions .button { padding-inline: 1.4rem; min-height: 3.35rem; font-size: 1rem; gap: .65rem; }
 .hero-actions .button:first-child { box-shadow: 0 6px 14px -6px #2156d979; }
 .hero-actions .button-secondary { color: var(--ink); border-color: #cbd6e6; }
-.demo-details { gap: .45rem; color: var(--muted); font-size: .85rem; margin-top: 1.1rem; }
-.demo-details svg { width: 1rem; height: 1rem; }
-.demo-details span { padding-inline: .1rem; }
+
+
+
 .public-site .connection-note { margin-top: .9rem; font-size: .9rem; }
 .connection-note button { min-height: auto; margin-inline-start: .6rem; text-decoration: underline; }
 .practice-photo { position: relative; isolation: isolate; }
@@ -145,25 +150,10 @@
   border-color: #abc4ff;
   box-shadow: 0 12px 29px -12px #23499a29;
 }
-.mode-symbol { width: 3.25rem; aspect-ratio: 1; background: #eaf2ff; color: var(--brand); border-radius: .9rem; }
-.mode-symbol svg { width: 1.7rem; height: 1.7rem; }
-.mode-list h3 { margin-top: 1.25rem; font-size: 1.3rem; letter-spacing: -.03em; font-weight: 675; }
-.mode-list p { margin-block: .65rem 1.25rem; line-height: 1.65; color: var(--muted); }
-.mode-list button {
-  display: flex;
-  align-items: center;
-  gap: .5rem;
-  margin-top: auto;
-  border: none;
-  background: none;
-  font-size: .94rem;
-  padding: .35rem 0;
-  color: var(--brand);
-  font-weight: 640;
-}
+.mode-list h3 { font-size: 1.17rem; letter-spacing: -.03em; font-weight: 675; }
+.mode-list p { margin-block: 1rem 1.25rem; line-height: 1.65; color: var(--muted); }
+.mode-list button { margin-top: auto; }
 .mode-list button::after { position: absolute; inset: 0; content: ""; }
-.mode-list button svg { width: 1.1rem; }
-.mode-list .connection-note[role="alert"] { color: var(--danger); }
 
 .sample-feedback, .public-faq {
   border-top: 1px solid #dce4ef;
@@ -236,12 +226,13 @@
   .public-hero .public-width, .sample-feedback, .public-faq, .mode-list { grid-template-columns: 1fr; }
   .public-hero .public-width { padding-block: 3.25rem 4.8rem; gap: 3.25rem; }
   .hero-copy { text-align: center; }
+  .app-shell .hero-actions .button { font-size: .87rem; padding-inline: .8rem; }
   .hero-copy h1 { font-size: clamp(2.15rem, 9.9vw, 3.4rem); }
   .hero-copy > p:first-of-type { margin: 1rem auto 0; font-size: 1rem; }
   .hero-actions { margin-top: 1.5rem; gap: .75rem; }
-  .hero-actions, .demo-details { justify-content: center; }
+  .hero-actions { justify-content: center; }
   .hero-actions .button { font-size: .93rem; padding-inline: 1rem; }
-  .demo-details { font-size: .8rem; margin-top: .9rem; }
+
   .practice-photo { width: 95%; justify-self: center; }
   .practice-photo img { border-radius: 1.1rem; }
   .practice-photo::before { right: -1.1rem; top: -1.1rem; }
@@ -251,7 +242,7 @@
   .pace-example div span { font-size: .73rem; }
   .photo-timer { top: .9rem; left: .9rem; font-size: .75rem; }
   .mode-list article { padding: 1.45rem; }
-  .mode-list h3 { margin-top: 1rem; }
+  .mode-list h3 { font-size: 1.12rem; }
   .mode-list p { margin-bottom: .85rem; }
   .practice-options h2 { margin-bottom: 1.7rem; }
   .sample-feedback, .public-faq { gap: 2rem; }
@@ -265,9 +256,11 @@
   .sign-in { color: var(--brand); border: 1px solid #c9d8f3; border-radius: .5rem; padding: .6rem 1rem; }
 }
 @media (max-width: 24rem) {
+  .account-links .sign-in { padding-inline: .65rem; }
   .hero-actions .button { font-size: .84rem; padding-inline: .67rem; }
   .hero-actions { gap: .5rem; }
-  .demo-details { font-size: .75rem; gap: .3rem; }
+
   .public-brand { font-size: .93rem; }
+  .app-shell .hero-actions .button { width: 100%; max-width: 18rem; }
   .answer-sample dl { font-size: .8rem; }
 }

@@ -7,7 +7,7 @@ import RubricFeedback from './RubricFeedback';
 import { practiceModes } from '../practiceQuestions';
 import './MyReports.css';
 
-export default function MyReports({ onSignOut, latestReportId, hash, onNavigate, isDemo }) {
+export default function MyReports({ onSignOut, latestReportId, hash, onNavigate }) {
   const [section, id] = hash.split('/');
   const view = section === '#interview-history' ? 'history' : section === '#interview-progress' ? 'progress' : 'practice';
   const openHistory = (value = null) => onNavigate(value ? '#interview-history/' + value : '#interview-history');
@@ -18,8 +18,7 @@ export default function MyReports({ onSignOut, latestReportId, hash, onNavigate,
     <main className="my-reports page-width page-content">
       <header className="page-heading">
         <h1>My Reports</h1>
-        <p>{isDemo ? 'Open an interview to compare answers, or download a sample PDF from Practice Reports.' :
-          'Review saved answers, revisit completed interviews, and track your progress.'}</p>
+        <p>Review saved answers, revisit completed interviews, and track your progress.</p>
       </header>
       <nav className="report-views" aria-label="Report views">
         <button type="button" aria-pressed={view === 'practice'} onClick={openPracticeReports}>Practice Reports</button>
@@ -75,8 +74,7 @@ function ReportList({ onSignOut, onOpen }) {
                 <div className="report-meta">
                   <span>{practiceModes[report.sessionMode]?.label}</span>
                   <time dateTime={report.createdAt}>{new Date(report.createdAt).toLocaleDateString(undefined, { dateStyle: 'medium' })}</time>
-                  {report.scores?.overall != null && <span>{report.rubricFeedback?.provider === 'demo' ?
-                    'Sample score' : report.rubricFeedback ? 'AI score' : 'Legacy score'} {report.scores.overall}/10</span>}
+                  {report.scores?.overall != null && <span>{report.rubricFeedback ? 'AI score' : 'Legacy score'} {report.scores.overall}/10</span>}
                 </div>
               </div>
               <button type="button" aria-describedby={'report-title-' + report._id} onClick={() => onOpen(report._id)}>Open report</button>

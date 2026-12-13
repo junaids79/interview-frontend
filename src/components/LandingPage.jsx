@@ -1,31 +1,20 @@
 import React, { useState } from 'react';
 import { siteName } from '../brand';
+import PracticeFormats from './PracticeFormats';
 import './LandingPage.css';
 
-const modes = [
-  { page: 'voice-practice', icon: 'mic', title: 'Voice practice',
-    description: 'Answer aloud and review the transcript to spot what you missed.' },
-  { page: 'camera-practice', icon: 'camera', title: 'Camera practice',
-    description: 'Replay your recording and check your pace and filler words.' },
-  { page: 'interview', icon: 'note', title: 'Written interview',
-    description: 'Work through technical questions, save drafts and compare retries.' },
-];
-
 const questions = [
-  ['Can I try it without an account?', 'Yes. Explore demo opens a private 30-minute session with sample reports and scored answers. You can practice with your own answers, too. The demo uses example scores and has live AI review turned off.'],
+  ['Can I preview feedback without an account?', 'Yes. Switch between First answer and Retry in the sample feedback section to compare scores and feedback. Sign in to practice with your own answers.'],
   ['How does AI feedback work?', 'In a personal account, you can request feedback when an AI provider is available. It reviews your answer against the question’s criteria, quotes relevant parts and suggests a next step. Treat scores as practice guidance.'],
   ['Where do my recordings go?', 'Camera video stays in your browser. Speech recognition may use your browser’s online speech service. AI review uses the question and answer text. You can type a transcript yourself.'],
-  ['Can I come back to my answers?', 'Create an account to resume written interviews and keep your practice reports. You can export a report as a PDF. Demo sessions expire after 30 minutes.'],
+  ['Can I come back to my answers?', 'Create an account to resume written interviews and keep your practice reports. You can export a report as a PDF.'],
 ];
 
 const paths = {
   arrow: <path d="M4 12h16m-7-7 7 7-7 7" />,
   mic: <><rect x="9" y="2" width="6" height="13" rx="3" /><path d="M5 11a7 7 0 0 0 14 0M12 18v4m-3 0h6" /></>,
-  camera: <><rect x="2" y="5" width="13.5" height="14" rx="3" /><path d="m15.5 10 5.2-3.2q1.3-.8 1.3.8v8.8q0 1.6-1.3.8L15.5 14Z" /></>,
-  note: <><path d="M13 4H5a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2h13a2 2 0 0 0 2-2v-8" /><path d="M18 3a2.1 2.1 0 0 1 3 3L12 15l-4 1 1-4Z" /></>,
   report: <><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8Z M14 2v6h6M8 12h8m-8 4h5" /></>,
   wave: <path d="M3 10v4M7.5 6v12M12 2v20m4.5-15v10M21 9v6" />,
-  clock: <><circle cx="12" cy="12" r="9.3" /><path d="M12 6v6l4 2" /></>,
 };
 
 function Icon({ name }) {
@@ -64,7 +53,7 @@ function PracticePhoto() {
   );
 }
 
-// These worked examples match the demo's React question. They load without an API call.
+// Worked examples are public, even while the API starts.
 const attempts = [
   { label: 'First answer', scores: [3, 2, 0],
     answer: 'I fetch the data in useEffect, show a spinner and put the result in state.',
@@ -107,25 +96,26 @@ function SampleFeedback() {
   );
 }
 
-export default function LandingPage({ onAccount, onDemo, notice, pending, onRetry }) {
+export default function LandingPage({ signedIn = false, onNavigate, onAccount, notice, pending, onRetry }) {
   const busy = Boolean(pending);
-  const progress = 'interview-progress';
   return (
     <div id="top" className="public-site">
-      <header className="public-header">
-        <div className="public-width">
-          <Brand />
-          <nav aria-label="Main">
-            <a href="#practice-modes">Practice modes</a>
-            <a href="#sample">Sample feedback</a>
-            <a href="#faq">FAQ</a>
-          </nav>
-          <div className="account-links">
-            <button className="sign-in" disabled={busy} onClick={() => onAccount('login')}>Sign in</button>
-            <button className="button" disabled={busy} onClick={() => onAccount('register')}>Create account</button>
+      {!signedIn && (
+        <header className="public-header">
+          <div className="public-width">
+            <Brand />
+            <nav aria-label="Main">
+              <a href="#practice-modes">Practice modes</a>
+              <a href="#sample">Sample feedback</a>
+              <a href="#faq">FAQ</a>
+            </nav>
+            <div className="account-links">
+              <button className="sign-in" disabled={busy} onClick={() => onAccount('login')}>Sign in</button>
+              <button className="button" disabled={busy} onClick={() => onAccount('register')}>Create account</button>
+            </div>
           </div>
-        </div>
-      </header>
+        </header>
+      )}
       <main>
         <section className="public-hero" aria-labelledby="public-heading">
           <div className="public-width">
@@ -133,16 +123,26 @@ export default function LandingPage({ onAccount, onDemo, notice, pending, onRetr
               <h1 id="public-heading">Practice for your <span>next interview.</span></h1>
               <p>Practice aloud, on camera, or in writing. Get AI feedback that quotes your answer and suggests what to add on your next try.</p>
               <div className="hero-actions">
-                <button className="button" type="button" disabled={busy} onClick={() => onDemo(progress)}>
-                  {pending === progress ? 'Opening demo…' : 'Explore demo'} <Icon name="arrow" />
-                </button>
-                <a className="button button-secondary" href="#sample"><Icon name="report" />View sample</a>
+                {signedIn ? (
+                  <>
+                    <a className="button" href="#practice-modes">Start practicing <Icon name="arrow" /></a>
+                    <button type="button" className="button button-secondary" onClick={() => onNavigate('reports')}>
+                      <Icon name="report" />View my reports
+                    </button>
+                  </>
+                ) : (
+                  <>
+                    <button className="button" type="button" disabled={busy} onClick={() => onAccount('register')}>
+                      Get started <Icon name="arrow" />
+                    </button>
+                    <a className="button button-secondary" href="#sample"><Icon name="report" />View sample</a>
+                  </>
+                )}
               </div>
-              <div className="demo-details"><Icon name="clock" />30-minute demo <span>·</span> No sign-up required</div>
-              {notice && [progress, 'me'].includes(notice.target) && (
+              {notice?.target === 'me' && (
                 <p className="connection-note" role={notice.error ? 'alert' : 'status'}>
                   {notice.message}
-                  {notice.target === 'me' && notice.error && <button className="text-button" onClick={onRetry}>Try again</button>}
+                  {notice.error && <button className="text-button" onClick={onRetry}>Try again</button>}
                 </p>
               )}
             </div>
@@ -152,22 +152,7 @@ export default function LandingPage({ onAccount, onDemo, notice, pending, onRetr
         <section id="practice-modes" aria-labelledby="modes-heading" className="practice-options">
           <div className="public-width">
             <h2 id="modes-heading">Three ways to practice</h2>
-            <div className="mode-list">
-              {modes.map(({ page, icon, title, description }) => (
-                <article key={page}>
-                  <div className="mode-symbol"><Icon name={icon} /></div>
-                  <h3>{title}</h3>
-                  <p>{description}</p>
-                  <button type="button" disabled={busy} onClick={() => onDemo(page)}
-                    aria-label={`Try ${title.toLowerCase()} in demo`}>
-                    {pending === page ? 'Opening demo…' : 'Try in demo'} <Icon name="arrow" />
-                  </button>
-                  {notice?.target === page && (
-                    <p className="connection-note" role={notice.error ? 'alert' : 'status'}>{notice.message}</p>
-                  )}
-                </article>
-              ))}
-            </div>
+            <PracticeFormats onNavigate={onNavigate} disabled={busy} />
           </div>
         </section>
         <SampleFeedback />
@@ -180,15 +165,17 @@ export default function LandingPage({ onAccount, onDemo, notice, pending, onRetr
           </div>
         </section>
       </main>
-      <footer className="public-footer">
-        <div className="public-width">
-          <Brand />
-          <nav aria-label="Project links">
-            <a href="https://github.com/junaids79/interview-frontend">Frontend on GitHub ↗</a>
-            <a href="https://github.com/junaids79/interview-backend">API on GitHub ↗</a>
-          </nav>
-        </div>
-      </footer>
+      {!signedIn && (
+        <footer className="public-footer">
+          <div className="public-width">
+            <Brand />
+            <nav aria-label="Project links">
+              <a href="https://github.com/junaids79/interview-frontend">Frontend on GitHub ↗</a>
+              <a href="https://github.com/junaids79/interview-backend">API on GitHub ↗</a>
+            </nav>
+          </div>
+        </footer>
+      )}
     </div>
   );
 }

@@ -15,14 +15,14 @@ test.beforeEach(async ({ page }) => {
   });
   // Unmatched requests must never reach a real backend.
   await page.route('**/api/**', route => route.abort());
-  await page.route('**/api/auth/me', route => route.fulfill({ json: { user: { name: 'Demo' } } }));
+  await page.route('**/api/auth/me', route => route.fulfill({ json: { user: { name: 'Candidate' } } }));
 });
 
 test.afterEach(async ({ page }) => {
   expect(await page.evaluate(() => window.policyViolations)).toEqual([]);
 });
 
-test('public navigation and demo controls fit on desktop, tablet and mobile', async ({ page }, testInfo) => {
+test('public navigation and sign-up controls fit on desktop, tablet and mobile', async ({ page }, testInfo) => {
   await page.route('**/api/auth/me', route => route.fulfill({ status: 401, json: {} }));
   await page.goto('/');
   await page.getByRole('heading', { level: 1 }).waitFor();
@@ -30,62 +30,52 @@ test('public navigation and demo controls fit on desktop, tablet and mobile', as
   for (const width of [1440, 1024, 780, 390, 320]) {
     await page.setViewportSize({ width, height: 900 });
     await expect(page.getByRole('button', { name: 'Sign in', exact: true })).toBeInViewport();
-    await expect(page.getByRole('button', { name: 'Explore demo' })).toBeInViewport();
+    await expect(page.getByRole('button', { name: 'Get started' })).toBeInViewport();
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
     await page.screenshot({ path: testInfo.outputPath('public-' + width + '.png'), fullPage: width === 1440 });
   }
 });
 
-test('the sample works before the session check finishes and demo entry wins a slow response', async ({ page }) => {
+test('sample feedback works during a slow check and a chosen practice mode opens after login', async ({ page }) => {
   let finish;
   const waiting = new Promise(resolve => { finish = resolve; });
   await page.route('**/api/auth/me', async route => {
     await waiting;
     await route.fulfill({ status: 401, json: {} });
   });
-  await page.route('**/api/auth/demo', route => route.fulfill({
-    status: 201, json: { user: { isDemo: true, name: 'Demo', demoExpiresAt: new Date(Date.now() + 1800000) } },
-  }));
+  await page.route('**/api/auth/login', route => route.fulfill({ json: { user: { name: 'Candidate' } } }));
   const check = page.waitForRequest('**/api/auth/me');
   await page.goto('/');
   await check;
   try {
-    await expect(page.getByRole('heading', { name: 'Practice for your next interview.' })).toBeVisible();
     await page.getByRole('link', { name: 'View sample' }).click();
     await expect(page.getByText('5/12 points')).toBeVisible();
     await page.getByRole('button', { name: 'Retry', exact: true }).click();
     await expect(page.getByText('11/12 points')).toBeVisible();
-    await page.getByRole('button', { name: 'Try camera practice in demo' }).click();
+    await page.getByRole('button', { name: 'Open camera practice' }).click();
+    const dialog = page.getByRole('dialog');
+    await dialog.getByLabel('Email address').fill('candidate@example.test');
+    await dialog.getByLabel('Password', { exact: true }).fill('test-only');
+    await dialog.getByRole('button', { name: 'Sign in' }).click();
     await expect(page.getByRole('heading', { name: 'Camera Practice' })).toBeVisible();
   } finally {
     finish();
   }
   await expect(page.getByRole('button', { name: 'Open camera' })).toBeEnabled();
-  await expect(page.getByLabel('Demo session')).toBeVisible();
 });
 
-test('a demo click during an existing session restores the personal account', async ({ page }) => {
-  let alreadySignedIn = false;
-  let finish;
-  const waiting = new Promise(resolve => { finish = resolve; });
-  await page.route('**/api/auth/me', async route => {
-    if (!alreadySignedIn) await waiting;
-    await route.fulfill({ json: { user: { name: 'Candidate' } } });
-  });
-  await page.route('**/api/auth/demo', route => {
-    alreadySignedIn = true;
-    return route.fulfill({ status: 409, json: { message: 'You are already signed in.' } });
-  });
-  const checking = page.waitForRequest('**/api/auth/me');
-  await page.goto('/');
-  await checking;
-  try {
-    await page.getByRole('button', { name: 'Explore demo' }).click();
-    await expect(page.getByRole('button', { name: 'Profile menu for Candidate' })).toBeVisible();
-    await expect(page.getByLabel('Demo session')).toHaveCount(0);
-  } finally {
-    finish();
-  }
+test('old demo cookies cannot show the private navigation or start a new guest session', async ({ page }) => {
+  const requests = [];
+  page.on('request', request => requests.push(new URL(request.url()).pathname));
+  await page.route('**/api/auth/me', route => route.fulfill({ json: { user: { name: 'Demo', isDemo: true } } }));
+  await page.goto('/#home');
+  await expect(page.getByRole('heading', { name: 'Practice for your next interview.' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Get started' })).toBeVisible();
+  await expect(page.getByText(/explore demo|exit demo|demo account|try in demo/i)).toHaveCount(0);
+  await expect(page.getByRole('navigation', { name: 'Main navigation' })).toHaveCount(0);
+  await page.getByRole('button', { name: 'Get started' }).click();
+  await expect(page.getByRole('dialog', { name: 'Create your account' })).toBeVisible();
+  expect(requests).not.toContain('/api/auth/demo');
 });
 
 test('an unavailable API leaves the public page usable and a retry restores the session', async ({ page }) => {
@@ -94,12 +84,12 @@ test('an unavailable API leaves the public page usable and a retry restores the 
     ? { status: 503, json: {} } : { json: { user: { name: 'Candidate' } } }));
   await page.goto('/');
   await expect(page.getByRole('alert')).toContainText('Couldn’t check your session');
-  await expect(page.getByRole('button', { name: 'Explore demo' })).toBeEnabled();
+  await expect(page.getByRole('button', { name: 'Get started' })).toBeEnabled();
   await page.getByText('Where do my recordings go?').click();
   await expect(page.getByText(/Camera video stays/)).toBeVisible();
   down = false;
   await page.getByRole('button', { name: 'Try again' }).click();
-  await expect(page.getByRole('heading', { name: 'Interview practice' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'View my reports' })).toBeVisible();
 });
 
 test('mobile visitors can open, dismiss, and switch account forms without leaving the page', async ({ page }) => {
@@ -107,7 +97,7 @@ test('mobile visitors can open, dismiss, and switch account forms without leavin
   await page.route('**/api/auth/register', route => route.fulfill({ status: 201, json: { user: { name: 'Candidate' } } }));
   await page.setViewportSize({ width: 375, height: 812 });
   await page.goto('/');
-  await expect(page.getByRole('button', { name: 'Explore demo' })).toBeInViewport();
+  await expect(page.getByRole('button', { name: 'Get started' })).toBeInViewport();
   const signIn = page.getByRole('button', { name: 'Sign in', exact: true });
   await signIn.click();
   const dialog = page.getByRole('dialog');
@@ -120,33 +110,42 @@ test('mobile visitors can open, dismiss, and switch account forms without leavin
   await dialog.getByLabel('Email address').fill('candidate@example.test');
   await dialog.getByLabel('Password', { exact: true }).fill('test-only');
   await dialog.getByRole('button', { name: 'Create account' }).click();
-  await expect(page.getByRole('heading', { name: 'Interview practice' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'View my reports' })).toBeVisible();
 });
 
-test('a recruiter can explore progress without credentials, refresh and exit', async ({ page }) => {
-  const user = { name: 'Demo', isDemo: true, demoExpiresAt: new Date(Date.now() + 30 * 60_000).toISOString() };
-  let signedIn = false;
-  await page.route('**/api/auth/me', route => route.fulfill(signedIn ? { json: { user } } : { status: 401, json: {} }));
-  await page.route('**/api/auth/demo', route => {
-    signedIn = true;
-    return route.fulfill({ status: 201, json: { user } });
-  });
-  await page.route('**/api/auth/logout', route => {
-    signedIn = false;
-    return route.fulfill({ json: { success: true } });
-  });
-  await page.route('**/api/interviews/progress', route => route.fulfill({
-    json: { completedInterviews: 2, topics: [{ topic: 'React', answered: 1 }], retries: { compared: 0, recent: [] } },
-  }));
+test('the signed-in homepage combines practice, reports and feedback with one header and footer', async ({ page }, testInfo) => {
+  await page.route('**/api/reports?*', route => route.fulfill({ json: { items: [] } }));
   await page.goto('/');
-  const demo = page.getByRole('button', { name: 'Explore demo' });
-  await demo.click();
-  await expect(page.getByRole('heading', { name: 'Practice progress' })).toBeVisible();
+  const home = page.getByRole('heading', { name: 'Practice for your next interview.' });
+  const reports = page.getByRole('button', { name: 'View my reports' });
+  const logo = page.getByRole('button', { name: 'AI Interview Analyzer home' });
+  await expect(reports).toBeVisible();
+  await expect(home).toBeVisible();
+  await expect(page.getByRole('banner')).toHaveCount(1);
+  await expect(page.getByRole('contentinfo')).toHaveCount(1);
+  await expect(page.getByRole('button', { name: 'Home', exact: true })).toHaveAttribute('aria-current', 'page');
+  await expect(page.getByRole('button', { name: /Open (camera practice|voice practice|mock interview)/ })).toHaveCount(3);
+  await expect(page.getByText('5/12 points')).toBeVisible();
+  await page.screenshot({ path: testInfo.outputPath('signed-in.png'), fullPage: true });
+  await reports.click();
+  await expect(page.getByRole('heading', { level: 1, name: 'My Reports' })).toBeVisible();
+  await logo.click();
+  await expect(page).toHaveURL(/#home$/);
+  await expect(home).toBeVisible();
+  await page.goBack();
+  await expect(page.getByRole('heading', { level: 1, name: 'My Reports' })).toBeVisible();
+  await page.getByRole('link', { name: 'AI Interview Analyzer home' }).click();
   await page.reload();
-  await expect(page.getByLabel('Demo session')).toContainText('Live AI is off');
-  await page.getByRole('button', { name: 'Exit demo' }).click();
-  await expect(demo).toBeVisible();
-  expect(signedIn).toBe(false);
+  await expect(reports).toBeVisible();
+  await expect(home).toBeVisible();
+  await page.setViewportSize({ width: 375, height: 812 });
+  await page.getByRole('link', { name: 'Start practicing' }).click();
+  await page.getByRole('button', { name: 'Open camera practice' }).click();
+  await expect(page.getByRole('heading', { name: 'Camera Practice' })).toBeVisible();
+  await logo.click();
+  await expect(home).toBeInViewport();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(375);
+  await page.screenshot({ path: testInfo.outputPath('signed-in-mobile.png') });
 });
 
 test('the social preview is available before sign-in and matches its metadata', async ({ page }) => {

@@ -4,7 +4,7 @@ export const recordingLinks = [
 ];
 
 export const mainLinks = [
-  { page: 'home', label: 'Overview', group: 'Workspace' },
+  { page: 'home', label: 'Home', group: 'Workspace' },
   { page: 'interview', label: 'Mock Interview', group: 'Practice' },
   { page: 'reports', label: 'My Reports', group: 'Workspace' },
   { page: 'practice-set', label: 'Practice Sets', group: 'Resources' },

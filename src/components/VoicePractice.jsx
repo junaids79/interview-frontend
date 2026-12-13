@@ -8,7 +8,7 @@ import RubricFeedback from './RubricFeedback';
 import VoicePracticeSetup from './VoicePracticeSetup';
 import './VoicePractice.css';
 
-export default function VoicePractice({ active, onSignOut, onNavigate, onReportSaved, isDemo }) {
+export default function VoicePractice({ active, onSignOut, onNavigate, onReportSaved }) {
   const [question, setQuestion] = useState(null);
   const [transcript, setTranscript] = useState('');
   const [report, setReport] = useState(null);
@@ -117,7 +117,7 @@ export default function VoicePractice({ active, onSignOut, onNavigate, onReportS
         <PracticeIcon name="voice" tile />
         <div>
           <h1>Voice Practice</h1>
-          <p>{isDemo ? 'Practice aloud or type an answer, then explore a sample report.' : 'Answer a question aloud and review rubric feedback on what you said.'}</p>
+          <p>Answer a question aloud and review rubric feedback on what you said.</p>
         </div>
       </header>
       <VoicePracticeSetup
@@ -145,14 +145,10 @@ export default function VoicePractice({ active, onSignOut, onNavigate, onReportS
                   <PracticeIcon name="voice" /> {transcript.trim() ? 'Continue recording' : 'Record answer'}
                 </button>
               )}
-              {isDemo ? (
-                <button type="button" className="button button-secondary" onClick={() => onNavigate('reports')}>
-                  View sample reports
-                </button>
-              ) : <button type="button" className="button button-secondary" onClick={analyzeAnswer}
+              <button type="button" className="button button-secondary" onClick={analyzeAnswer}
                 disabled={Boolean(pending) || !transcript.trim() || Boolean(report)}>
                 {pending === 'feedback' ? 'Analyzing answer…' : 'Analyze answer'}
-              </button>}
+              </button>
               <button type="button" className="text-button" onClick={() => onNavigate('camera-practice')}>
                 <PracticeIcon name="face" /> Answer on camera
               </button>
@@ -164,8 +160,7 @@ export default function VoicePractice({ active, onSignOut, onNavigate, onReportS
               </div>
               <textarea id="voice-transcript" rows={5} maxLength={8000} value={transcript} disabled={Boolean(pending)}
                 placeholder="Record your answer or type it here" onChange={event => { updateTranscript(event.target.value); setError(''); }} />
-              <p>{isDemo ? 'Demo transcripts are not saved as reports. Your browser may use an online speech service.' :
-                'Requesting feedback sends the question and transcript to the AI provider and saves the report to your account.'}</p>
+              <p>Your browser may use an online speech service. Requesting feedback sends the question and transcript to the AI provider and saves the report to your account.</p>
             </div>
           </div>
           {report && (

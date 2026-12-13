@@ -6,16 +6,16 @@ Practice a technical interview, revise an answer and see what changed. A React c
 
 ![Interview practice overview with voice, camera and written sessions](public/social-preview.png)
 
-## Try the demo
+## Try the app
 
-Select **Explore demo** on the [landing page](https://interview-frontend-wine.vercel.app/). Each visitor gets a separate 30-minute session without sharing a password or creating an account. The page checks for an existing session in the background. Use **View sample** to compare two React answers even when the API is unavailable.
+Open the [homepage](https://interview-frontend-wine.vercel.app/) and choose **View sample** to compare two React answers. The worked examples load without an account or API request. The page checks your session in the background.
 
-1. From **Progress**, open a completed interview to compare an original answer and a retry. Expand **Rubric evidence** to see how the sample scores relate to each answer.
-2. Choose **Practice Reports**, open a voice report and download the sample PDF.
-3. Start a **Mock Interview**, type an answer, wait for **Draft saved** and refresh. Finish the interview and save a retry.
-4. Try **Voice Practice** or **Camera Practice**. Camera playback stays in the browser. Browser speech recognition may use an online service.
+1. Choose **Get started** to create an account or **Sign in** to continue. Selecting a practice card before signing in opens that mode after authentication.
+2. Use **Start practicing** to find Voice Practice, Camera Practice and the full-stack mock interview. Camera playback stays in the browser. Browser speech recognition may use an online service.
+3. Save a written answer and compare it with a retry. Live AI feedback needs a configured provider.
+4. Choose **View my reports** for saved reports, PDF exports, interview history and progress. The logo and **Home** return to the same homepage without signing you out.
 
-Demo scores are worked examples. Live AI review requires a personal account and a configured provider. Choose **Exit demo** to sign out. A new visit starts with fresh examples. The landing page uses a generated practice photo and a locally hosted [Inter font](public/inter-license.txt).
+The homepage uses a generated practice photo and a locally hosted [Inter font](public/inter-license.txt).
 
 ## Architecture
 
@@ -63,7 +63,7 @@ npm run test:e2e
 
 Vitest covers draft recovery, autosave and speech restart. Playwright serves the built app with the headers from [vercel.json](vercel.json). It uses simulated camera and microphone input and mocked API responses to test replay, transcript submission, PDF downloads, error references and the preview image. These checks need no API keys or MongoDB. Set `PLAYWRIGHT_CHANNEL=chrome` to use an installed Chrome instead of downloading Chromium.
 
-## Deploy the demo
+## Deploy the app
 
 1. Deploy the API using the [Render Blueprint](https://github.com/junaids79/interview-backend/blob/main/render.yaml). Point the `/api` rewrite in `vercel.json` at your API and set its `FRONTEND_ORIGINS` to the exact frontend origin.
 2. Deploy the client to Vercel using `npm run build` and output directory `dist`. For another domain, also update the absolute social URLs in `index.html`. The [security headers](https://vercel.com/docs/cdn-security/security-headers) restrict API calls to the same origin and allow local video playback through blob URLs.
