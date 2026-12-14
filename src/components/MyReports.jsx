@@ -1,11 +1,11 @@
 import React, { useEffect, useState } from 'react';
 import { requestApi } from '../api';
+import './MyReports.css';
 import DownloadReportButton from './DownloadReportButton';
 import InterviewHistory from './InterviewHistory';
 import InterviewProgress from './InterviewProgress';
 import RubricFeedback from './RubricFeedback';
 import { practiceModes } from '../practiceQuestions';
-import './MyReports.css';
 
 export default function MyReports({ onSignOut, latestReportId, hash, onNavigate }) {
   const [section, id] = hash.split('/');
@@ -18,7 +18,7 @@ export default function MyReports({ onSignOut, latestReportId, hash, onNavigate 
     <main className="my-reports page-width page-content">
       <header className="page-heading">
         <h1>My Reports</h1>
-        <p>Review saved answers, revisit completed interviews, and track your progress.</p>
+        <p>Review saved answers and interviews, and track your progress.</p>
       </header>
       <nav className="report-views" aria-label="Report views">
         <button type="button" aria-pressed={view === 'practice'} onClick={openPracticeReports}>Practice Reports</button>
@@ -26,7 +26,7 @@ export default function MyReports({ onSignOut, latestReportId, hash, onNavigate 
         <button type="button" aria-pressed={view === 'progress'} onClick={openProgress}>Progress</button>
       </nav>
       {view === 'history' && <InterviewHistory interviewId={id || null} onSignOut={onSignOut} onOpen={openHistory} />}
-      {view === 'progress' && <InterviewProgress onSignOut={onSignOut} onOpen={openHistory} />}
+      {view === 'progress' && <InterviewProgress onSignOut={onSignOut} onNavigate={onNavigate} />}
       {view === 'practice' && id && <ReportDetail key={id} id={id} onSignOut={onSignOut} onBack={openPracticeReports} />}
       {view === 'practice' && !id && (
         <ReportList key={latestReportId} onSignOut={onSignOut} onOpen={value => onNavigate('#reports/' + value)} />

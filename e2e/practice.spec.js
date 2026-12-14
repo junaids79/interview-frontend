@@ -22,6 +22,83 @@ test.afterEach(async ({ page }) => {
   expect(await page.evaluate(() => window.policyViolations)).toEqual([]);
 });
 
+test('progress charts filter scored answers, support keyboard selection and open the right result', async ({ page }, testInfo) => {
+  const scores = [4, 6, 7, 6, 8, 5, 7, 8, 7, 9, 8, 10].map((total, i) => ({
+    total, maximum: 12, scoredAt: new Date(Date.UTC(2026, 0, i + 1)).toISOString(), id: 'session-' + i,
+  }));
+  const data = {
+    completedInterviews: 10,
+    topics: [
+      { topic: 'React', answered: 14, recentScores: scores.filter((_, i) => i % 2).reverse() },
+      { topic: 'Express', answered: 10, recentScores: scores.filter((_, i) => !(i % 2)).reverse() },
+      { topic: 'MongoDB', answered: 6, recentScores: [] },
+    ],
+    voiceModes: [{ topic: 'system-design', answered: 1, recentScores: [{ ...scores[0], id: 'voice', total: 0, maximum: 10 }] }],
+    retries: { compared: 1, improved: 1, recent: [{
+      sessionId: 'session-0', questionKey: 'test', topic: 'Express', original: 4, retry: 9, maximum: 12,
+      scoredAt: scores[0].scoredAt, change: 5,
+    }] },
+  };
+  await page.route('**/api/interviews/progress', route => route.fulfill({ json: data }));
+  await page.route('**/api/reports?*', route => route.fulfill({ json: { items: [] } }));
+  await page.goto('/#reports');
+  await page.getByRole('button', { name: 'Progress', exact: true }).click();
+  const charts = page.getByRole('region', { name: 'Progress charts' });
+  const points = charts.getByRole('button', { name: /^Answer \d+,/ });
+  const limit = charts.getByLabel('Score history length');
+  await expect(points).toHaveCount(10);
+  await expect(charts.getByText('React · 10/12 (83%)')).toBeVisible();
+  await points.first().hover();
+  await expect(points.first().getByText('58%')).toBeVisible();
+  await page.mouse.move(0, 0);
+  await expect(points.last().getByText('83%')).toBeVisible();
+  for (const width of [1366, 850, 390, 320]) {
+    await page.setViewportSize({ width, height: 940 });
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
+    await page.screenshot({ path: testInfo.outputPath('progress-' + width + '.png'), fullPage: true });
+  }
+  await limit.selectOption('5');
+  await expect(points).toHaveCount(5);
+  await points.first().click();
+  await expect(charts.getByText('React · 8/12 (67%)')).toBeVisible();
+  await page.keyboard.press('ArrowRight');
+  await expect(points.nth(1)).toBeFocused();
+  await expect(charts.getByText('Express · 7/12 (58%)')).toBeVisible();
+  await charts.getByLabel('Previous score').click();
+  await expect(points.first()).toHaveAttribute('aria-pressed', 'true');
+  await limit.selectOption('20');
+  await expect(points).toHaveCount(12);
+  await charts.getByRole('button', { name: /^React/ }).click();
+  await expect(points).toHaveCount(6);
+  await expect(charts.getByText('61%')).toBeVisible();
+  await charts.getByRole('button', { name: /^MongoDB/ }).click();
+  await expect(points).toHaveCount(0);
+  await expect(charts.getByText(/original answer on MongoDB/)).toBeVisible();
+  await charts.getByRole('button', { name: /^All topics/ }).click();
+  await points.first().click();
+  await charts.getByRole('button', { name: 'Open interview' }).click();
+  await expect(page).toHaveURL(/#interview-history\/session-0$/);
+  await page.goBack();
+  await charts.getByRole('button', { name: 'Voice practice' }).click();
+  await expect(points).toHaveCount(1);
+  await expect(charts.getByText('System Design · 0/10 (0%)')).toBeVisible();
+  await charts.getByRole('button', { name: 'Open report' }).click();
+  await expect(page).toHaveURL(/#reports\/voice$/);
+});
+
+test('progress shows an action for new accounts and defaults to available voice scores', async ({ page }) => {
+  const data = { topics: [], completedInterviews: 0, retries: { compared: 0, improved: 0, recent: [] }, voiceModes: [] };
+  await page.route('**/api/interviews/progress', route => route.fulfill({ json: data }));
+  await page.goto('/#interview-progress');
+  const charts = page.getByRole('region', { name: 'Progress charts' });
+  await expect(charts.getByRole('button', { name: 'Start mock interview' })).toBeVisible();
+  await expect(charts.getByRole('combobox')).toHaveCount(0);
+  data.voiceModes.push({ topic: 'technical', answered: 1,
+    recentScores: [{ id: 'voice', total: 7.5, maximum: 10, scoredAt: '2026-01-02T12:00:00Z' }] });
+  await page.reload();
+  await expect(charts.getByText('Technical · 7.5/10 (75%)')).toBeVisible();
+});
+
 test('public navigation and sign-up controls fit on desktop, tablet and mobile', async ({ page }, testInfo) => {
   await page.route('**/api/auth/me', route => route.fulfill({ status: 401, json: {} }));
   await page.goto('/');

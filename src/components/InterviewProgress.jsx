@@ -1,10 +1,11 @@
 import React, { useEffect, useState } from 'react';
 import { requestApi } from '../api';
+import ProgressCharts from './ProgressCharts';
 import './InterviewProgress.css';
 
 const dateFormat = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium' });
 
-export default function InterviewProgress({ onSignOut, onOpen }) {
+export default function InterviewProgress({ onSignOut, onNavigate }) {
   const [status, setStatus] = useState({ loading: true });
   const [reload, setReload] = useState(0);
 
@@ -28,32 +29,22 @@ export default function InterviewProgress({ onSignOut, onOpen }) {
     </section>
   );
 
-  const { completedInterviews, topics, retries } = status.data;
+  const { completedInterviews, topics, voiceModes = [], retries } = status.data;
   const questionsAnswered = topics.reduce((total, topic) => total + topic.answered, 0);
+  const voiceReports = voiceModes.reduce((total, mode) => total + mode.answered, 0);
 
   return (
     <section className="practice-progress" aria-labelledby="practice-progress-title">
-      <h2 id="practice-progress-title">Practice progress</h2>
+      <h2 id="practice-progress-title">All-time progress</h2>
       <dl className="progress-totals">
         <div><dt>Completed interviews</dt><dd>{completedInterviews}</dd></div>
-        <div><dt>Questions answered</dt><dd>{questionsAnswered}</dd></div>
+        <div><dt>Mock answers</dt><dd>{questionsAnswered}</dd></div>
+        <div><dt>Voice reports</dt><dd>{voiceReports}</dd></div>
         <div><dt>Improved retries</dt><dd>{retries.compared ? <>{retries.improved} <small>of {retries.compared} compared</small></> : '—'}</dd></div>
       </dl>
-      <div className="progress-sections">
-        <section className="panel report-panel">
-          <h3>Practice by topic</h3>
-          {topics.length ? (
-            <ul className="progress-topics">
-              {topics.map(({ topic, answered }) => (
-                <li key={topic}>
-                  <div><span>{topic}</span><strong>{answered}</strong></div>
-                  <meter min="0" max={questionsAnswered} value={answered} aria-label={`${topic} questions answered`} />
-                </li>
-              ))}
-            </ul>
-          ) : <p>Complete a mock interview to see your practice by topic.</p>}
-        </section>
-        <section className="panel report-panel">
+      <ProgressCharts topics={topics} voiceModes={voiceModes} onNavigate={onNavigate} />
+      {completedInterviews > 0 && (
+        <section className="panel report-panel progress-comparisons">
           <h3>Recent retry comparisons</h3>
           {retries.recent.length ? (
             <ul className="progress-retries">
@@ -64,14 +55,14 @@ export default function InterviewProgress({ onSignOut, onOpen }) {
                     <span>{scoredAt ? dateFormat.format(new Date(scoredAt)) : ''}</span>
                   </div>
                   <p>{original}/{maximum} → {retry}/{maximum} <strong>({change > 0 ? '+' : ''}{change})</strong></p>
-                  <button type="button" onClick={() => onOpen(sessionId)}>Open interview</button>
+                  <button type="button" onClick={() => onNavigate('#interview-history/' + sessionId)}>Open interview</button>
                 </li>
               ))}
             </ul>
           ) : <p>Review an original answer and its retry to see a comparison here.</p>}
           <p className="report-meta">Score changes use matching rubrics and models.</p>
         </section>
-      </div>
+      )}
     </section>
   );
 }

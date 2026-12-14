@@ -14,6 +14,9 @@ Open the [homepage](https://interview-frontend-wine.vercel.app/) and choose **Vi
 2. Use **Start practicing** to find Voice Practice, Camera Practice and the full-stack mock interview. Camera playback stays in the browser. Browser speech recognition may use an online service.
 3. Save a written answer and compare it with a retry. Live AI feedback needs a configured provider.
 4. Choose **View my reports** for saved reports, PDF exports, interview history and progress. The logo and **Home** return to the same homepage without signing you out.
+5. In [Progress](https://interview-frontend-wine.vercel.app/#interview-progress), switch between mock interviews and voice practice. Select a topic or mode bar to filter the last 5, 10 or 20 AI scores. Select a point or use the arrow keys to inspect a result and open the source report.
+
+Activity bars count all saved voice reports or original answers in completed interviews. The line plots scored answers in order, with each score divided by its maximum before averaging. Legacy voice scores and unscored answers stay out of the trend. Retries are compared separately when the model and scoring rubric match.
 
 The homepage uses a generated practice photo and a locally hosted [Inter font](public/inter-license.txt).
 
@@ -35,6 +38,7 @@ flowchart LR
 | --- | --- |
 | Recover drafts after a refresh and reject stale writes | [Browser draft cache](src/interviewDrafts.js) and [server revision checks](https://github.com/junaids79/interview-backend/blob/main/routes/interviews.js) |
 | Keep private reports scoped to the signed-in user and page through older results | [Reports view](src/components/MyReports.jsx) and [API queries](https://github.com/junaids79/interview-backend/blob/main/routes/reports.js) |
+| Limit each chart to the latest 20 scores per topic or mode without transferring transcripts | [Interactive charts](src/components/ProgressCharts.jsx) and [MongoDB aggregation](https://github.com/junaids79/interview-backend/blob/main/services/interviewProgress.js) |
 | Record video locally and send only the question, practice mode and transcript for feedback | [Camera Practice](src/components/VideoAnalysis.jsx) and [browser tests](e2e/practice.spec.js) |
 | Reject unsupported quotes and out-of-range scores before saving feedback | [Feedback validator](https://github.com/junaids79/interview-backend/blob/main/services/interviewFeedback.js) |
 
