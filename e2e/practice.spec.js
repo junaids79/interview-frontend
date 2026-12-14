@@ -52,8 +52,11 @@ test('progress charts filter scored answers, support keyboard selection and open
   await expect(points.first().getByText('58%')).toBeVisible();
   await page.mouse.move(0, 0);
   await expect(points.last().getByText('83%')).toBeVisible();
+  await page.evaluate(() => window.scrollTo(0, 0));
   for (const width of [1366, 850, 390, 320]) {
     await page.setViewportSize({ width, height: 940 });
+    await expect(page.getByRole('button', { name: 'AI Interview Analyzer home' })).toBeInViewport({ ratio: 1 });
+    if (width < 1000) await expect(page.getByRole('button', { name: 'Menu', exact: true })).toBeInViewport({ ratio: 1 });
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
     await page.screenshot({ path: testInfo.outputPath('progress-' + width + '.png'), fullPage: true });
   }

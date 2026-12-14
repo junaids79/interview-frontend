@@ -190,6 +190,8 @@ a { color: var(--brand); }
 }
 @media (max-width: 34rem) {
   .app-nav { min-height: 3.8rem; gap: .4rem; }
+  .app-brand { white-space: normal; text-align: left; line-height: 1.2; }
+  .app-brand .brand-mark { flex-shrink: 0; }
   .app-account { gap: .2rem; }
   .app-account-name, .app-profile-chevron { display: none; }
   .app-profile-trigger, .app-menu-toggle { padding-inline: .48rem; }
