@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { requestApi } from '../api';
 import { practiceModes, requestPracticeQuestion } from '../practiceQuestions';
-import { startSpeechCapture } from '../speechCapture';
+import { defaultSpeechLanguage, speechLanguages, startSpeechCapture } from '../speechCapture';
 import RubricFeedback from './RubricFeedback';
 import PracticeIcon from './PracticeIcon';
 import './VideoAnalysis.css';
@@ -45,6 +45,7 @@ export default function VideoAnalysis({ onSignOut }) {
   const [mode, setMode] = useState('technical');
   const [question, setQuestion] = useState('');
   const [autoTranscribe, setAutoTranscribe] = useState(true);
+  const [speechLanguage, setSpeechLanguage] = useState(defaultSpeechLanguage);
   const [cameraPending, setCameraPending] = useState(false);
   const [questionPending, setQuestionPending] = useState(false);
   const [captureError, setCaptureError] = useState('');
@@ -165,6 +166,7 @@ export default function VideoAnalysis({ onSignOut }) {
     if (autoTranscribe) {
       try {
         attempt.speech = startSpeechCapture({
+          language: speechLanguage,
           onTranscript: text => { if (attemptRef.current === attempt) setRecognizedTranscript(text); },
           onEnd: () => { attempt.speech = null; },
           onError: setCaptureError,
@@ -294,6 +296,7 @@ export default function VideoAnalysis({ onSignOut }) {
                   <PracticeIcon name="voice" />
                   Auto-transcribe speech
                 </label>
+                <label className="video-field">Speech language <select value={speechLanguage} onChange={event => setSpeechLanguage(event.target.value)} disabled={!autoTranscribe || cameraPending || questionPending}>{Object.entries(speechLanguages).map(([code, label]) => <option key={code} value={code}>{label}</option>)}</select></label>
                 <p className="video-note">Your browser may use an online speech service. You can also enter a transcript yourself after recording.</p>
               </div>
             </div>

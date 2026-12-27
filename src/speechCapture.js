@@ -1,3 +1,5 @@
+export const speechLanguages = { 'en-US': 'English (US)', 'en-IN': 'English (India)', 'en-GB': 'English (UK)', 'en-AU': 'English (Australia)', 'en-CA': 'English (Canada)' };
+export const defaultSpeechLanguage = () => Object.keys(speechLanguages).includes(navigator.language) ? navigator.language : 'en-US';
 const transcriptLimit = 8000;
 const maxEmptyRestarts = 3;
 
@@ -8,7 +10,7 @@ const microphoneErrors = {
   'network': 'The browser speech service could not connect.',
 };
 
-export function startSpeechCapture({ onTranscript, onEnd, onError, interimResults = false }) {
+export function startSpeechCapture({ onTranscript, onEnd, onError, interimResults = false, language = 'en-US' }) {
   const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
   if (!SpeechRecognition) throw new Error('Speech recognition is unavailable in this browser. You can type your answer instead.');
 
@@ -33,7 +35,7 @@ export function startSpeechCapture({ onTranscript, onEnd, onError, interimResult
     const speech = new SpeechRecognition();
     speech.continuous = true;
     speech.interimResults = interimResults;
-    speech.lang = 'en-US';
+    speech.lang = language;
     speech.onresult = event => {
       if (current !== speech) return;
       segment = Array.from(event.results, result => result[0].transcript).join(' ').trim();

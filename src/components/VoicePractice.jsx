@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { practiceModes, requestPracticeQuestion } from '../practiceQuestions';
 import { requestApi } from '../api';
-import { startSpeechCapture } from '../speechCapture';
+import { defaultSpeechLanguage, speechLanguages, startSpeechCapture } from '../speechCapture';
 import DownloadReportButton from './DownloadReportButton';
 import PracticeIcon from './PracticeIcon';
 import RubricFeedback from './RubricFeedback';
@@ -13,6 +13,7 @@ export default function VoicePractice({ active, onSignOut, onNavigate, onReportS
   const [transcript, setTranscript] = useState('');
   const [report, setReport] = useState(null);
   const [sessionMode, setSessionMode] = useState('technical');
+  const [speechLanguage, setSpeechLanguage] = useState(defaultSpeechLanguage);
   const [pending, setPending] = useState(null);
   const [error, setError] = useState('');
   const [scrollRequest, setScrollRequest] = useState(0);
@@ -82,6 +83,7 @@ export default function VoicePractice({ active, onSignOut, onNavigate, onReportS
     try {
       speech.current = startSpeechCapture({
         interimResults: true,
+        language: speechLanguage,
         onTranscript: value => updateTranscript([prefix, value].filter(Boolean).join(' ').slice(0, 8000)),
         onEnd: () => {
           speech.current = null;
@@ -135,6 +137,7 @@ export default function VoicePractice({ active, onSignOut, onNavigate, onReportS
           <div className="panel">
             <p className="practice-prompt-label">{practiceModes[sessionMode].label} question</p>
             <h2 className="practice-prompt">{question.prompt}</h2>
+            <label className="voice-language">Speech language <select value={speechLanguage} onChange={event => setSpeechLanguage(event.target.value)} disabled={Boolean(pending) || Boolean(report)}>{Object.entries(speechLanguages).map(([code, label]) => <option key={code} value={code}>{label}</option>)}</select></label>
             <div className="voice-actions">
               {pending === 'recording' ? (
                 <button type="button" className="button button-danger" onClick={() => speech.current?.stop()}>
